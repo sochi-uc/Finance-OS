@@ -29,8 +29,8 @@ data/
 *.xls
 *.csv
 *.pdf
-statements/
-backups/
+/statements/
+/backups/
 docs/archive/
 
 # OS / editors
