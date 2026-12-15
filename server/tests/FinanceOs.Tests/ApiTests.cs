@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
 
 namespace FinanceOs.Tests;
 
@@ -240,4 +241,20 @@ public sealed class ApiTests(AppFactory factory) : IClassFixture<AppFactory>
     [Fact]
     public async Task Stream_requires_authentication() =>
         Assert.Equal(HttpStatusCode.Unauthorized, (await factory.Browser().GetAsync("/api/stream")).StatusCode);
+
+    [Fact]
+    public async Task Closed_registration_rejects_new_accounts()
+    {
+        using var closed = factory.WithWebHostBuilder(b => b.UseSetting("Auth:AllowRegistration", "false"));
+        var client = closed.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { HandleCookies = true, AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add("X-Finance-Client", "web");
+
+        var res = await client.PostAsJsonAsync("/api/auth/register", new
+        {
+            email = "stranger@example.test",
+            password = "correct horse battery staple",
+            displayName = "Stranger",
+        });
+        Assert.Equal(HttpStatusCode.Forbidden, res.StatusCode);
+    }
 }
