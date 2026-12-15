@@ -18,6 +18,7 @@ ASP.NET Core 10 · React 19 + TypeScript · SQLite · Liquid Glass UI
 - **Overview:** a net-worth hero with a scrubbable monthly chart, KPIs, allocation donut, top positions and live activity.
 - **Investments:** NGX and US holdings with exact cost basis, P&L, weights, and buy/sell that settles against cash.
 - **Cash:** Naira cash and a dollar wallet. Fund and convert at your rate, with FX history and average dollar cost tracked automatically.
+- **Money:** import bank statements (UBA PDF, password-protected or not, or any bank's CSV). Every line is checked against the bank's printed totals before it is saved, then sorted into categories you can correct and teach. You get monthly in and out, where the money goes, regular payments, bank charges, a balance line, plain-language insights and a reconcile view that matches Finance OS cash to your accounts.
 - **Budget:** a monthly plan by category, savings rate and over-allocation warnings.
 - **Research:** watchlist cards with price history, support-to-resistance range, thesis and plan.
 - **Journal:** notes, the full transaction ledger, and an activity feed showing who did what, including AI agents.
@@ -43,8 +44,18 @@ dotnet run --project server/src/FinanceOs.Api --launch-profile http
 Open **http://localhost:8787**, create an account, then set your balances or load the sample portfolio.
 
 - **UI development:** `npm --prefix web run dev` (http://localhost:5174, proxies `/api`).
-- **Tests:** `dotnet test server` (36 tests).
+- **Tests:** `dotnet test server` (114 tests).
 - **Docker:** `docker compose up -d --build` (chiseled non-root image, read-only filesystem; data in the `finance-data` volume).
+
+## Operate it
+
+| | |
+|---|---|
+| Deploy | `deploy/deploy.sh` on the server: pulls, builds `finance-os:<commit>`, starts it, waits for the health check and starts the previous image again if the new one never turns healthy. |
+| Health | `GET /healthz` says the process is up. `GET /healthz/ready` checks the database, free disk and the age of the last backup, and returns JSON per check. Docker uses it through `dotnet FinanceOs.Api.dll --healthcheck`. |
+| Backups | A verified SQLite copy (`VACUUM INTO`, then `quick_check`) every day and before every database migration, in `App_Data/backups`, newest 14 kept (`Backup__Keep`). Copy that folder off the server too. |
+| Restore | Stop the container, copy the chosen `finance-*.db` over `App_Data/finance.db`, delete `finance.db-wal` and `finance.db-shm` if present, start again. |
+| Logs | JSON lines in production, rotated by Docker at 10 MB × 3. |
 
 ### Moving from v1
 

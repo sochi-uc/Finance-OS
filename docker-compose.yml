@@ -1,6 +1,9 @@
 services:
   finance:
     build: .
+    # deploy/deploy.sh builds a tag per commit (finance-os:<sha>) and sets FINANCE_IMAGE, so a bad
+    # release rolls back by starting the previous tag. Plain `docker compose up --build` still works.
+    image: ${FINANCE_IMAGE:-finance-os:latest}
     container_name: finance-os
     restart: unless-stopped
     ports: ["127.0.0.1:8787:8787"]   # bind to localhost; put a TLS proxy / Tailscale in front
@@ -8,12 +11,25 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
       AllowedHosts: "finance.example.com;localhost"
       ForwardedHeaders__Enabled: "true"   # only because the port is bound to localhost behind a proxy
+      Backup__Keep: "14"                  # daily verified copies in App_Data/backups
     volumes:
-      - finance-data:/app/App_Data      # SQLite + Data Protection keys — back this up
+      - finance-data:/app/App_Data      # SQLite, its backups and Data Protection keys: back this up off the box too
     read_only: true
     tmpfs: ["/tmp"]
     security_opt: ["no-new-privileges:true"]
     cap_drop: ["ALL"]
+    stop_grace_period: 25s              # the app drains requests for up to 20s, then SQLite closes cleanly
+    healthcheck:
+      test: ["CMD", "dotnet", "FinanceOs.Api.dll", "--healthcheck"]
+      interval: 30s
+      timeout: 6s
+      start_period: 40s
+      retries: 3
+    logging:
+      driver: json-file                 # JSON logs, rotated so a chatty day can't fill the disk
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 volumes:
   finance-data:

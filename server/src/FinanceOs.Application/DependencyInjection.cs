@@ -8,6 +8,7 @@ public static class DependencyInjection
     {
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<PortfolioService>();
+        services.AddScoped<Banking.BankingService>();
         return services;
     }
 }

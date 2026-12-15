@@ -40,7 +40,7 @@ export function usePrivacy() {
   return [hidden, toggle] as const
 }
 
-export const VIEWS = ['overview', 'investments', 'cash', 'budget', 'research', 'journal', 'settings'] as const
+export const VIEWS = ['overview', 'investments', 'cash', 'money', 'budget', 'research', 'journal', 'settings'] as const
 export type View = (typeof VIEWS)[number]
 
 const fromHash = (): View => {

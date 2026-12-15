@@ -1,8 +1,11 @@
 using FinanceOs.Application;
+using FinanceOs.Application.Banking;
 using FinanceOs.Infrastructure.ApiKeys;
 using FinanceOs.Infrastructure.Identity;
+using FinanceOs.Infrastructure.Operations;
 using FinanceOs.Infrastructure.Persistence;
 using FinanceOs.Infrastructure.Realtime;
+using FinanceOs.Infrastructure.Statements;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -19,7 +22,12 @@ public static class DependencyInjection
 
         services.AddDbContext<FinanceDbContext>(o => o.UseSqlite(connection));
         services.AddScoped<IPortfolioStore, PortfolioStore>();
+        services.AddScoped<IBankingStore, BankingStore>();
+        services.AddSingleton<IStatementReader, UbaPdfStatementReader>();
+        services.AddSingleton<IStatementReader, CsvStatementReader>();
         services.AddScoped<ApiKeyService>();
+        services.AddSingleton<SqliteBackup>();
+        services.AddHostedService<BackupScheduler>();
         services.AddSingleton<ChangeHub>();
         services.AddSingleton<IChangeNotifier>(sp => sp.GetRequiredService<ChangeHub>());
 

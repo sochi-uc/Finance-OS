@@ -105,7 +105,12 @@ internal static class PortfolioEndpoints
         yield return new SseItem<string>("ready", "ready") { ReconnectionInterval = TimeSpan.FromSeconds(3) };
         await foreach (var version in hub.Subscribe(ownerId, ct))
         {
-            yield return version < 0 ? new SseItem<string>("", "ping") : new SseItem<string>(version.ToString(System.Globalization.CultureInfo.InvariantCulture), "change");
+            yield return version switch
+            {
+                ChangeHub.BankingSignal => new SseItem<string>("", "banking"),
+                < 0 => new SseItem<string>("", "ping"),
+                _ => new SseItem<string>(version.ToString(System.Globalization.CultureInfo.InvariantCulture), "change"),
+            };
         }
     }
 

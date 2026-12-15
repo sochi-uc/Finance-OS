@@ -1,4 +1,5 @@
 using System.Globalization;
+using FinanceOs.Domain.Banking;
 using FinanceOs.Domain.Portfolios;
 using FinanceOs.Infrastructure.ApiKeys;
 using FinanceOs.Infrastructure.Identity;
@@ -17,6 +18,10 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options)
     public DbSet<FxQuote> FxQuotes => Set<FxQuote>();
     public DbSet<NetWorthSnapshot> Snapshots => Set<NetWorthSnapshot>();
     public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
+    public DbSet<Account> Accounts => Set<Account>();
+    public DbSet<BankTransaction> BankTransactions => Set<BankTransaction>();
+    public DbSet<StatementImport> StatementImports => Set<StatementImport>();
+    public DbSet<CategoryRule> CategoryRules => Set<CategoryRule>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -135,6 +140,55 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options)
             e.Property(x => x.Name).IsRequired().HasMaxLength(40);
             e.Property(x => x.Prefix).IsRequired().HasMaxLength(12);
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.OwnerId).OnDelete(DeleteBehavior.Cascade);
+        });
+        // ---------------------------------------------------------------- banking
+        b.Entity<Account>(e =>
+        {
+            e.ToTable("Accounts");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.HasIndex(x => x.PortfolioId);
+            e.Property(x => x.Name).IsRequired().HasMaxLength(Account.NameMax);
+            e.Property(x => x.Institution).IsRequired().HasMaxLength(Account.NameMax);
+            e.Property(x => x.HolderName).IsRequired().HasMaxLength(Account.NameMax);
+            e.Property(x => x.Mask).IsRequired().HasMaxLength(Account.MaskDigits);
+            e.Property(x => x.Version).IsConcurrencyToken();
+            e.HasOne<Portfolio>().WithMany().HasForeignKey(x => x.PortfolioId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<BankTransaction>(e =>
+        {
+            e.ToTable("BankTransactions");
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.AccountId, x.Fingerprint }).IsUnique(); // re-imports can never duplicate a line
+            e.HasIndex(x => new { x.PortfolioId, x.PostedOn });
+            e.HasIndex(x => new { x.PortfolioId, x.Counterparty });
+            e.Property(x => x.Narration).IsRequired().HasMaxLength(BankTransaction.NarrationMax);
+            e.Property(x => x.Counterparty).IsRequired().HasMaxLength(BankTransaction.CounterpartyMax);
+            e.Property(x => x.Fingerprint).IsRequired().HasMaxLength(32);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<StatementImport>(e =>
+        {
+            e.ToTable("StatementImports");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.HasIndex(x => x.PortfolioId);
+            e.HasIndex(x => x.AccountId);
+            e.Property(x => x.Source).IsRequired().HasMaxLength(40);
+            e.Property(x => x.Issues).IsRequired().HasMaxLength(StatementImport.IssuesMax);
+            e.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<CategoryRule>(e =>
+        {
+            e.ToTable("CategoryRules");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.HasIndex(x => new { x.PortfolioId, x.Pattern }).IsUnique();
+            e.Property(x => x.Pattern).IsRequired().HasMaxLength(CategoryRule.PatternMax);
+            e.HasOne<Portfolio>().WithMany().HasForeignKey(x => x.PortfolioId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

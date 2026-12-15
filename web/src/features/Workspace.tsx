@@ -13,17 +13,19 @@ import CommandPalette from './CommandPalette'
 import { DialogHost } from './dialogs'
 import Investments from './Investments'
 import Journal from './Journal'
+import MoneyView from './Money'
 import Overview from './Overview'
 import Research from './Research'
 import Settings from './Settings'
 
-const NAV: { view: View; label: string; icon: string; key: string }[] = [
+const NAV: { view: View; label: string; short?: string; icon: string; key: string }[] = [
   { view: 'overview', label: 'Overview', icon: 'overview', key: '1' },
-  { view: 'investments', label: 'Investments', icon: 'investments', key: '2' },
+  { view: 'investments', label: 'Investments', short: 'Invest', icon: 'investments', key: '2' },
   { view: 'cash', label: 'Cash', icon: 'cash', key: '3' },
-  { view: 'budget', label: 'Budget', icon: 'budget', key: '4' },
-  { view: 'research', label: 'Research', icon: 'research', key: '5' },
-  { view: 'journal', label: 'Journal', icon: 'journal', key: '6' },
+  { view: 'money', label: 'Money', icon: 'card', key: '4' },
+  { view: 'budget', label: 'Budget', icon: 'budget', key: '5' },
+  { view: 'research', label: 'Research', icon: 'research', key: '6' },
+  { view: 'journal', label: 'Journal', icon: 'journal', key: '7' },
 ]
 
 export default function Workspace({ user, theme, onTheme, privacy, onPrivacy, onSignOut }: {
@@ -144,6 +146,7 @@ export default function Workspace({ user, theme, onTheme, privacy, onPrivacy, on
             {view === 'overview' && <Overview go={go} />}
             {view === 'investments' && <Investments />}
             {view === 'cash' && <Cash />}
+            {view === 'money' && <MoneyView />}
             {view === 'budget' && <Budget />}
             {view === 'research' && <Research />}
             {view === 'journal' && <Journal />}
@@ -155,7 +158,7 @@ export default function Workspace({ user, theme, onTheme, privacy, onPrivacy, on
           {NAV.filter((n) => n.view !== 'journal').map((n) => (
             <a key={n.view} href={`#/${n.view}`} className={`tab${view === n.view ? ' is-active' : ''}`} aria-current={view === n.view ? 'page' : undefined}>
               <Icon name={n.icon} size={22} />
-              <span>{n.label}</span>
+              <span>{n.short ?? n.label}</span>
             </a>
           ))}
           <a href="#/settings" className={`tab${view === 'settings' || view === 'journal' ? ' is-active' : ''}`}>
