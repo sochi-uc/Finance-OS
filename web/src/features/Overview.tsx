@@ -28,7 +28,7 @@ export default function Overview({ go }: { go: (v: View) => void }) {
 
       <div className="kpis">
         <Kpi label="Investments" value={ngn(v.investmentsNgn)} sub={<Delta value={v.unrealizedPnlPct} size="sm" />} onClick={() => go('investments')} />
-        <Kpi label="Cash" value={ngn(v.cashNgn)} sub={<span className="muted">{ngn(v.ngnCash)} + {usd(v.usdCash)}</span>} onClick={() => go('cash')} />
+        <Kpi label="Cash" value={ngn(v.cashNgn)} sub={<span className="muted">{ngn(v.ngnCash)} + {usd(v.usdCash)}</span>} onClick={() => go('money')} />
         <Kpi
           label="Unrealized P&L"
           value={signed(v.unrealizedPnl, ngn)}

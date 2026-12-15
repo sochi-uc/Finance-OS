@@ -40,11 +40,12 @@ export function usePrivacy() {
   return [hidden, toggle] as const
 }
 
-export const VIEWS = ['overview', 'investments', 'cash', 'money', 'budget', 'research', 'journal', 'settings'] as const
+export const VIEWS = ['overview', 'investments', 'money', 'budget', 'research', 'journal', 'settings'] as const
 export type View = (typeof VIEWS)[number]
 
 const fromHash = (): View => {
-  const v = window.location.hash.replace(/^#\/?/, '') as View
+  const raw = window.location.hash.replace(/^#\/?/, '')
+  const v = (raw === 'cash' ? 'money' : raw) as View // Cash now lives inside Money; keep old links working
   return VIEWS.includes(v) ? v : 'overview'
 }
 

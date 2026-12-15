@@ -1,30 +1,34 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Account, Cashflow, TransactionFilter } from '../api/types'
+import { ngn } from '../lib/format'
+import { useApp } from '../state/actions'
 import { useMoney, windowStart, type Range } from '../state/useMoney'
 import { Card, Empty, Money as Amount, Segmented, Spinner } from '../ui/Bits'
 import { AreaChart, FlowBars, Meter } from '../ui/charts'
 import Icon from '../ui/Icon'
 import Select from '../ui/Select'
+import Cash from './Cash'
 import { AccountDialog, ImportDialog } from './money/dialogs'
 import { CADENCE, CATEGORY, amount, fullDate, monthYear, shortDate, signedAmount } from './money/labels'
 import Reconcile from './money/Reconcile'
 import Transactions from './money/Transactions'
 
-type Tab = 'overview' | 'transactions' | 'reconcile'
+type Tab = 'cash' | 'overview' | 'transactions' | 'reconcile'
 type Open = { kind: 'import' } | { kind: 'account'; account?: Account } | null
 
 /**
- * Money: what actually went in and out of your accounts, read from bank statements. Three tabs, in the
- * order people ask the questions: "where does it go?" (overview), "what was that?" (transactions) and
+ * Money: the cash you hold, and what went in and out of your accounts according to bank statements. Four
+ * tabs: "what do I have?" (cash), "where does it go?" (spending), "what was that?" (transactions) and
  * "can I trust these numbers?" (reconcile).
  */
 export default function Money() {
   const [accountId, setAccountId] = useState<string>('all')
   const [range, setRange] = useState<Range>('12m')
-  const [tab, setTab] = useState<Tab>('overview')
+  const [tab, setTab] = useState<Tab>('cash')
   const [filter, setFilter] = useState<TransactionFilter>({})
   const [dialog, setDialog] = useState<Open>(null)
   const { accounts, cashflow, reconcile, error, stamp, reload } = useMoney(accountId, range)
+  const { data, open } = useApp()
 
   // An account that was deleted elsewhere can't stay selected.
   useEffect(() => {
@@ -36,41 +40,46 @@ export default function Money() {
     setTab('transactions')
   }
 
-  if (!accounts || !cashflow || !reconcile) {
-    return (
-      <div className="page">
-        <Head sub={error ?? 'Loading your accounts'} />
-        {error ? (
-          <Card>
-            <Empty icon="alert" title="Couldn't load your accounts" body={error} action={<button type="button" className="btn btn--primary" onClick={() => void reload()}>Try again</button>} />
-          </Card>
-        ) : (
-          <div className="pad">
-            <Spinner label="Loading your accounts" />
-          </div>
-        )}
-      </div>
-    )
-  }
-
-  const scoped = accountId === 'all' ? accounts : accounts.filter((a) => a.id === accountId)
+  const ready = accounts && cashflow && reconcile ? { accounts, cashflow, reconcile } : null
+  const scoped = accountId === 'all' ? (accounts ?? []) : (accounts ?? []).filter((a) => a.id === accountId)
   const lastOn = scoped.map((a) => a.lastOn).filter((d): d is string => !!d).sort().at(-1) ?? null
   const from = windowStart(lastOn, range)
-  const hasData = accounts.some((a) => a.transactions > 0)
-  const dialogs = (
-    <>
-      {dialog?.kind === 'import' && (
-        <ImportDialog accounts={accounts} preselect={accountId === 'all' ? undefined : accountId} onClose={() => setDialog(null)} onDone={() => void reload()} />
-      )}
-      {dialog?.kind === 'account' && <AccountDialog account={dialog.account} onClose={() => setDialog(null)} onDone={() => void reload()} />}
-    </>
-  )
+  const hasData = !!accounts?.some((a) => a.transactions > 0)
+  const statements = tab !== 'cash' && !!ready && hasData
 
-  if (accounts.length === 0 || !hasData) {
-    const first = accounts.length === 0
-    return (
-      <div className="page">
-        <Head sub="Statements in, clear answers out" />
+  const accountOptions = [
+    { value: 'all', label: 'All accounts', hint: (accounts?.length ?? 0) > 1 ? `${accounts!.length} accounts` : undefined },
+    ...(accounts ?? []).map((a) => ({ value: a.id, label: a.name, hint: a.mask ? `•••• ${a.mask}` : a.institution })),
+  ]
+
+  const sub =
+    tab === 'cash' ? (
+      <>
+        <Amount>{ngn(data.valuation.cashNgn)}</Amount> across Naira and dollars
+      </>
+    ) : !statements ? (
+      'Statements in, clear answers out'
+    ) : ready.cashflow.dataFrom && ready.cashflow.dataTo ? (
+      `${scoped.length === 1 ? scoped[0]!.name : `${scoped.length} accounts`} · statements from ${monthYear(ready.cashflow.dataFrom)} to ${monthYear(ready.cashflow.dataTo)}`
+    ) : (
+      'No statements in this period'
+    )
+
+  const statementBody = () => {
+    if (!ready) {
+      return error ? (
+        <Card>
+          <Empty icon="alert" title="Couldn't load your accounts" body={error} action={<button type="button" className="btn btn--primary" onClick={() => void reload()}>Try again</button>} />
+        </Card>
+      ) : (
+        <div className="pad">
+          <Spinner label="Loading your accounts" />
+        </div>
+      )
+    }
+    if (!hasData) {
+      const first = ready.accounts.length === 0
+      return (
         <Card>
           <Empty
             icon="card"
@@ -87,28 +96,40 @@ export default function Money() {
             }
           />
         </Card>
-        {dialogs}
-      </div>
-    )
+      )
+    }
+    if (tab === 'transactions') {
+      return <Transactions accountId={accountId === 'all' ? undefined : accountId} from={from} filter={filter} onFilter={setFilter} stamp={stamp} currency={ready.cashflow.currency} onChanged={() => void reload()} />
+    }
+    if (tab === 'reconcile') {
+      return (
+        <Reconcile
+          report={ready.reconcile}
+          accounts={ready.accounts}
+          onAdd={() => setDialog({ kind: 'account' })}
+          onEdit={(account) => setDialog({ kind: 'account', account })}
+          onImport={() => setDialog({ kind: 'import' })}
+          onChanged={() => void reload()}
+        />
+      )
+    }
+    return <Overview flow={ready.cashflow} onShow={showTransactions} />
   }
-
-  const accountOptions = [
-    { value: 'all', label: 'All accounts', hint: accounts.length > 1 ? `${accounts.length} accounts` : undefined },
-    ...accounts.map((a) => ({ value: a.id, label: a.name, hint: a.mask ? `•••• ${a.mask}` : a.institution })),
-  ]
 
   return (
     <div className="page">
       <Head
-        sub={
-          cashflow.dataFrom && cashflow.dataTo
-            ? `${scoped.length === 1 ? scoped[0]!.name : `${scoped.length} accounts`} · statements from ${monthYear(cashflow.dataFrom)} to ${monthYear(cashflow.dataTo)}`
-            : 'No statements in this period'
-        }
+        sub={sub}
         actions={
-          <button type="button" className="btn btn--primary" onClick={() => setDialog({ kind: 'import' })}>
-            <Icon name="upload" size={16} stroke={2} /> Import statement
-          </button>
+          tab === 'cash' ? (
+            <button type="button" className="btn" onClick={() => open({ kind: 'balances' })}>
+              <Icon name="pencil" size={15} /> Set balances
+            </button>
+          ) : statements ? (
+            <button type="button" className="btn btn--primary" onClick={() => setDialog({ kind: 'import' })}>
+              <Icon name="upload" size={16} stroke={2} /> Import statement
+            </button>
+          ) : null
         }
       />
 
@@ -118,48 +139,42 @@ export default function Money() {
           value={tab}
           onChange={setTab}
           options={[
-            { value: 'overview', label: 'Overview' },
+            { value: 'cash', label: 'Cash' },
+            { value: 'overview', label: 'Spending' },
             { value: 'transactions', label: 'Transactions' },
-            { value: 'reconcile', label: reconcile.checks.some((c) => c.status === 'fail') ? 'Reconcile •' : 'Reconcile' },
+            { value: 'reconcile', label: reconcile?.checks.some((c) => c.status === 'fail') ? 'Reconcile •' : 'Reconcile' },
           ]}
         />
-        <div className="row-actions">
-          {accounts.length > 1 && <Select label="Account" value={accountId} onChange={setAccountId} options={accountOptions} className="money-account" />}
-          {tab !== 'reconcile' && (
-            <Segmented<Range>
-              label="Period"
-              value={range}
-              onChange={setRange}
-              options={[
-                { value: '3m', label: '3M' },
-                { value: '12m', label: '12M' },
-                { value: 'all', label: 'All' },
-              ]}
-            />
-          )}
-        </div>
+        {statements && (
+          <div className="row-actions">
+            {ready.accounts.length > 1 && <Select label="Account" value={accountId} onChange={setAccountId} options={accountOptions} className="money-account" />}
+            {tab !== 'reconcile' && (
+              <Segmented<Range>
+                label="Period"
+                value={range}
+                onChange={setRange}
+                options={[
+                  { value: '3m', label: '3M' },
+                  { value: '12m', label: '12M' },
+                  { value: 'all', label: 'All' },
+                ]}
+              />
+            )}
+          </div>
+        )}
       </div>
 
-      {tab === 'overview' && <Overview flow={cashflow} onShow={showTransactions} />}
-      {tab === 'transactions' && (
-        <Transactions accountId={accountId === 'all' ? undefined : accountId} from={from} filter={filter} onFilter={setFilter} stamp={stamp} currency={cashflow.currency} onChanged={() => void reload()} />
+      {tab === 'cash' ? <Cash /> : statementBody()}
+
+      {dialog?.kind === 'import' && ready && (
+        <ImportDialog accounts={ready.accounts} preselect={accountId === 'all' ? undefined : accountId} onClose={() => setDialog(null)} onDone={() => void reload()} />
       )}
-      {tab === 'reconcile' && (
-        <Reconcile
-          report={reconcile}
-          accounts={accounts}
-          onAdd={() => setDialog({ kind: 'account' })}
-          onEdit={(account) => setDialog({ kind: 'account', account })}
-          onImport={() => setDialog({ kind: 'import' })}
-          onChanged={() => void reload()}
-        />
-      )}
-      {dialogs}
+      {dialog?.kind === 'account' && <AccountDialog account={dialog.account} onClose={() => setDialog(null)} onDone={() => void reload()} />}
     </div>
   )
 }
 
-function Head({ sub, actions }: { sub: string; actions?: React.ReactNode }) {
+function Head({ sub, actions }: { sub: React.ReactNode; actions?: React.ReactNode }) {
   return (
     <header className="page-head">
       <div>

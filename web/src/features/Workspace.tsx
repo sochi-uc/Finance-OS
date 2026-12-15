@@ -8,7 +8,6 @@ import { Money, Spinner } from '../ui/Bits'
 import Icon, { BrandMark } from '../ui/Icon'
 import { ToastRegion, useToasts } from '../ui/Toasts'
 import Budget from './Budget'
-import Cash from './Cash'
 import CommandPalette from './CommandPalette'
 import { DialogHost } from './dialogs'
 import Investments from './Investments'
@@ -21,11 +20,10 @@ import Settings from './Settings'
 const NAV: { view: View; label: string; short?: string; icon: string; key: string }[] = [
   { view: 'overview', label: 'Overview', icon: 'overview', key: '1' },
   { view: 'investments', label: 'Investments', short: 'Invest', icon: 'investments', key: '2' },
-  { view: 'cash', label: 'Cash', icon: 'cash', key: '3' },
-  { view: 'money', label: 'Money', icon: 'card', key: '4' },
-  { view: 'budget', label: 'Budget', icon: 'budget', key: '5' },
-  { view: 'research', label: 'Research', icon: 'research', key: '6' },
-  { view: 'journal', label: 'Journal', icon: 'journal', key: '7' },
+  { view: 'money', label: 'Money', icon: 'cash', key: '3' },
+  { view: 'budget', label: 'Budget', icon: 'budget', key: '4' },
+  { view: 'research', label: 'Research', icon: 'research', key: '5' },
+  { view: 'journal', label: 'Journal', icon: 'journal', key: '6' },
 ]
 
 export default function Workspace({ user, theme, onTheme, privacy, onPrivacy, onSignOut }: {
@@ -145,7 +143,6 @@ export default function Workspace({ user, theme, onTheme, privacy, onPrivacy, on
           <main id="main" className="content" tabIndex={-1}>
             {view === 'overview' && <Overview go={go} />}
             {view === 'investments' && <Investments />}
-            {view === 'cash' && <Cash />}
             {view === 'money' && <MoneyView />}
             {view === 'budget' && <Budget />}
             {view === 'research' && <Research />}
