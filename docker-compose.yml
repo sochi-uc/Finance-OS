@@ -9,11 +9,14 @@ services:
     ports: ["127.0.0.1:8787:8787"]   # bind to localhost; put a TLS proxy / Tailscale in front
     environment:
       ASPNETCORE_ENVIRONMENT: Production
-      AllowedHosts: "finance.example.com;localhost"
+      # Set per machine in an untracked .env file (already git-ignored), never in this file.
+      AllowedHosts: "${FINANCE_ALLOWED_HOSTS:-localhost}"
       ForwardedHeaders__Enabled: "true"   # only because the port is bound to localhost behind a proxy
       Backup__Keep: "14"                  # daily verified copies in App_Data/backups
     volumes:
-      - finance-data:/app/App_Data      # SQLite, its backups and Data Protection keys: back this up off the box too
+      # SQLite, its backups and Data Protection keys. Default is a named volume; set FINANCE_DATA in .env
+      # to a host folder to keep the data somewhere you choose. Back it up off the box either way.
+      - ${FINANCE_DATA:-finance-data}:/app/App_Data
     read_only: true
     tmpfs: ["/tmp"]
     security_opt: ["no-new-privileges:true"]

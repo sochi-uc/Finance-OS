@@ -30,7 +30,12 @@ PREV=$(docker inspect --format '{{.Config.Image}}' "$CONTAINER" 2>/dev/null || t
 echo "Building ${NEW}"
 docker build --pull -t "$NEW" .
 
-start() { FINANCE_IMAGE="$1" docker compose up -d --no-build "$SERVICE"; }
+# Compose v2 ships as `docker compose`; older hosts only have the standalone `docker-compose`.
+if docker compose version >/dev/null 2>&1; then COMPOSE=(docker compose)
+elif command -v docker-compose >/dev/null 2>&1; then COMPOSE=(docker-compose);
+else echo "Neither 'docker compose' nor 'docker-compose' is installed." >&2; exit 1; fi
+
+start() { FINANCE_IMAGE="$1" "${COMPOSE[@]}" up -d --no-build "$SERVICE"; }
 
 healthy() {
   local deadline=$((SECONDS + WAIT_SECONDS)) status
