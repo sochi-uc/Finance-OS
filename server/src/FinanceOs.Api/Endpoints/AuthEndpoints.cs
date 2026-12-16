@@ -26,14 +26,23 @@ internal static class AuthEndpoints
         group.MapGet("/me", MeAsync);
     }
 
-    private static async Task<Results<Ok<MeResponse>, ValidationProblem>> RegisterAsync(
+    private static async Task<Results<Ok<MeResponse>, ValidationProblem, ProblemHttpResult>> RegisterAsync(
         RegisterRequest body,
+        IConfiguration config,
         UserManager<AppUser> users,
         SignInManager<AppUser> signIn,
         PortfolioService portfolios,
         ILogger<RegisterRequest> log,
         CancellationToken ct)
     {
+        if (!config.GetValue("Auth:AllowRegistration", true))
+        {
+            return TypedResults.Problem(
+                statusCode: StatusCodes.Status403Forbidden,
+                title: "Registration disabled",
+                detail: "Public sign-ups are disabled on this server.");
+        }
+
         var email = body.Email?.Trim() ?? string.Empty;
         var name = body.DisplayName?.Trim() ?? string.Empty;
         var password = body.Password ?? string.Empty;

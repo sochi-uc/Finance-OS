@@ -117,6 +117,13 @@ const P: Record<string, ReactNode> = {
   command: <path d="M9 6.5A2.5 2.5 0 1 0 6.5 9H9V6.5Zm0 0v11m0-11h6m-6 11A2.5 2.5 0 1 1 6.5 15H9v2.5Zm0 0h6m0-11A2.5 2.5 0 1 1 17.5 9H15V6.5Zm0 0v11m0 0a2.5 2.5 0 1 0 2.5-2.5H15v2.5Z" />,
   bolt: <path d="M13 3 5 13.5h6L10 21l8-10.5h-6L13 3Z" />,
   menu: <path d="M4 7h16M4 12h16M4 17h10" />,
+  card: (
+    <>
+      <rect x="3" y="5.5" width="18" height="13" rx="2.6" />
+      <path d="M3 10h18M7 14.8h3.5" />
+    </>
+  ),
+  repeat: <path d="M17 3.5 20 6.5l-3 3M4 11.5v-1a4 4 0 0 1 4-4h12M7 20.5l-3-3 3-3M20 12.5v1a4 4 0 0 1-4 4H4" />,
 }
 
 export type IconName = keyof typeof P

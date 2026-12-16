@@ -15,6 +15,9 @@ internal sealed class PortfolioStore(FinanceDbContext db) : IPortfolioStore
     public Task<Portfolio?> GetAsync(string ownerId, CancellationToken ct) =>
         db.Portfolios.AsSplitQuery().SingleOrDefaultAsync(p => p.OwnerId == ownerId, ct);
 
+    public Task<Guid?> GetIdAsync(string ownerId, CancellationToken ct) =>
+        db.Portfolios.AsNoTracking().Where(p => p.OwnerId == ownerId).Select(p => (Guid?)p.Id).SingleOrDefaultAsync(ct);
+
     public void Add(Portfolio portfolio) => db.Portfolios.Add(portfolio);
     public void Append(LedgerEntry entry) => db.Ledger.Add(entry);
     public void Append(FxQuote quote) => db.FxQuotes.Add(quote);

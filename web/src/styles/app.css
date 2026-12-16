@@ -1958,7 +1958,7 @@ button.row:hover {
     right: 10px;
     bottom: max(10px, env(safe-area-inset-bottom));
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     height: 68px;
     padding: 6px;
     border-radius: 26px;
@@ -1970,7 +1970,7 @@ button.row:hover {
     gap: 3px;
     border-radius: 18px;
     color: var(--text-3);
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 600;
   }
   .tab.is-active {
@@ -2028,6 +2028,579 @@ button.row:hover {
     padding: 16px;
   }
   .tab span {
-    font-size: 9.5px;
+    font-size: 11px;
+  }
+}
+
+/* ---------------------------------------------------------------- money (accounts, statements, cashflow)
+   Spacing stays on the 4/8/12/16/24 scale. Labels are small and grey, amounts carry the weight, and
+   colour is kept for meaning: green in, accent out, amber "look at this", red "this is wrong". */
+
+.money-bar {
+  align-items: center;
+}
+.money-account {
+  min-width: 200px;
+}
+.kpi--static:hover {
+  transform: none;
+  border-color: var(--hairline);
+}
+.sub-head {
+  margin: 24px 0 8px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--text-3);
+  letter-spacing: 0.01em;
+}
+.prose {
+  max-width: 62ch;
+  line-height: 1.6;
+}
+.tone-warn {
+  color: var(--warn);
+}
+
+.insights {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  column-gap: 32px;
+}
+.insight {
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  gap: 12px;
+  align-items: start;
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.insight strong {
+  font-size: 14px;
+  font-weight: 650;
+}
+.insight p {
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-2);
+  max-width: 72ch;
+}
+.insight-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.insight--warn .insight-icon {
+  color: var(--warn);
+  background: color-mix(in oklab, var(--warn) 14%, transparent);
+}
+.insight--good .insight-icon {
+  color: var(--gain);
+  background: var(--gain-soft);
+}
+
+.flow {
+  position: relative;
+}
+.flow-in {
+  fill: var(--gain);
+  opacity: 0.85;
+}
+.flow-out {
+  fill: var(--accent);
+}
+.flow-missing {
+  fill: none;
+  stroke: var(--text-3);
+  stroke-dasharray: 3 3;
+  opacity: 0.6;
+}
+.flow-hover {
+  fill: var(--fill-1);
+}
+.flow g {
+  transition: opacity var(--t-fast);
+}
+.flow g.is-dim {
+  opacity: 0.45;
+}
+.flow-in-swatch {
+  background: var(--gain);
+}
+.flow-out-swatch {
+  background: var(--accent);
+}
+.flow-missing-swatch {
+  border: 1px dashed var(--text-3);
+}
+.flow-tip {
+  position: absolute;
+  top: 8px;
+  width: 180px;
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border-radius: var(--r-control);
+  font-size: 12.5px;
+  pointer-events: none;
+  box-shadow: var(--shadow-card);
+}
+.flow-tip-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.meter {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--fill-1);
+  overflow: hidden;
+}
+.meter > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+.meter--gain > span {
+  background: var(--gain);
+}
+.meter--loss > span {
+  background: var(--loss);
+}
+.meter--warn > span {
+  background: var(--warn);
+}
+
+.cat-list {
+  display: grid;
+}
+.cat-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(60px, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px;
+  border-radius: var(--r-control);
+  text-align: left;
+}
+.cat-row:hover {
+  background: var(--fill-1);
+}
+.cat-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.cat-amount {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  min-width: 96px;
+  font-weight: 650;
+}
+
+.weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+  height: 160px;
+}
+.weekdays li {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  justify-items: center;
+  gap: 8px;
+}
+.weekday-bar {
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  max-width: 32px;
+  border-radius: 6px;
+  background: var(--fill-1);
+  overflow: hidden;
+}
+.weekday-bar > span {
+  display: block;
+  width: 100%;
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--accent) 45%, transparent);
+}
+.weekdays .is-top .weekday-bar > span {
+  background: var(--accent);
+}
+
+.txn-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border-bottom: 1px solid var(--hairline);
+}
+.txn-tools > .dd,
+.money-bar .dd {
+  flex: 0 0 auto;
+  width: 220px;
+}
+.txn-search {
+  position: relative;
+  flex: 1 1 240px;
+  display: flex;
+  align-items: center;
+}
+.txn-search > svg {
+  position: absolute;
+  left: 12px;
+  pointer-events: none;
+}
+.txn-search .input {
+  padding-left: 36px;
+}
+.txn-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 16px 4px;
+  color: var(--text-2);
+}
+.txn-desc {
+  max-width: 420px;
+}
+.txn-desc .row-title {
+  font-size: 13.5px;
+}
+.txn-cat {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--fill-1);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.txn-cat:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.txn-cat.is-manual {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+}
+
+.checks {
+  display: grid;
+}
+.check-item {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  gap: 12px;
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--hairline);
+}
+.check-item:last-child {
+  border-bottom: 0;
+}
+.check-item strong {
+  font-size: 14px;
+  font-weight: 650;
+}
+.check-item p {
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.check-icon {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: var(--gain);
+  background: var(--gain-soft);
+}
+.check-item--warn .check-icon {
+  color: var(--warn);
+  background: color-mix(in oklab, var(--warn) 14%, transparent);
+}
+.check-item--fail .check-icon {
+  color: var(--loss);
+  background: var(--loss-soft);
+}
+
+.compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.compare dd {
+  margin-top: 4px;
+}
+.compare-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hairline);
+}
+.acct-row {
+  align-items: flex-start;
+  padding-block: 12px;
+}
+.acct-issues {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.input--file {
+  height: auto;
+  padding: 8px 12px;
+}
+.input--file::file-selector-button {
+  margin-right: 12px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.import-result {
+  display: grid;
+  gap: 16px;
+}
+.import-verdict {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.import-issues {
+  display: grid;
+  gap: 4px;
+  padding-left: 16px;
+  list-style: disc;
+  color: var(--text-2);
+}
+
+@media (max-width: 860px) {
+  .txn-balance {
+    display: none;
+  }
+  .money-account {
+    min-width: 0;
+  }
+  .compare {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 520px) {
+  .cat-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .cat-row .meter {
+    display: none;
+  }
+}
+p.compare-foot {
+  justify-content: flex-start;
+  gap: 6px;
+}
+
+/* ==========================================================================
+   Refinement layer: one type scale (12/13/15/17/22/28/34), 4/8/16/24/32 spacing,
+   44px touch targets on touch screens, and hierarchy from size and weight first.
+   ========================================================================== */
+
+.content {
+  max-width: 1120px;
+  padding: 8px 8px 48px;
+}
+.page {
+  gap: var(--gap);
+}
+.page-head {
+  align-items: center;
+  padding: 16px 4px 8px;
+}
+.page-title {
+  font-size: 34px;
+  letter-spacing: -0.03em;
+}
+.page-sub {
+  font-size: 15px;
+}
+.card {
+  padding: 24px;
+}
+.card-head {
+  margin-bottom: 16px;
+}
+.card-title {
+  font-size: 17px;
+}
+.label {
+  font-size: 13px;
+  font-weight: 560;
+}
+.grid-2 {
+  grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
+}
+.kpi-value {
+  font-size: 28px;
+  line-height: 1.15;
+}
+.kpi-sub {
+  font-size: 13px;
+}
+.row {
+  min-height: 52px;
+}
+.btn {
+  height: 38px;
+  font-size: 14px;
+}
+.btn--sm {
+  height: 32px;
+  font-size: 13px;
+}
+.nav-item {
+  height: 40px;
+  font-size: 15px;
+}
+.seg-item {
+  height: 34px;
+  font-size: 13.5px;
+}
+.seg-item:hover {
+  color: var(--text);
+}
+
+/* Money: three headline figures that double as the way into their section */
+.glance {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gap);
+}
+.glance-item {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--t-fast), background-color var(--t-fast), transform 320ms var(--ease-spring);
+}
+.glance-item:hover {
+  border-color: var(--hairline-strong);
+  transform: translateY(-1px);
+}
+.glance-item.is-active {
+  border-color: color-mix(in oklab, var(--accent) 55%, transparent);
+  background: linear-gradient(180deg, var(--accent-soft), transparent 70%), var(--surface);
+}
+.glance-value {
+  font-family: var(--font-display);
+  font-size: clamp(22px, 3.2vw, 34px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.glance-sub {
+  font-size: 13px;
+}
+.money-bar {
+  padding-top: 8px;
+}
+
+@media (hover: none), (max-width: 860px) {
+  .btn,
+  .seg-item,
+  .icon-btn {
+    min-height: 44px;
+  }
+  .btn--sm,
+  .icon-btn--sm {
+    min-height: 36px;
+  }
+  .icon-btn--sm {
+    min-width: 36px;
+  }
+}
+
+@media (max-width: 720px) {
+  .card {
+    padding: 16px;
+  }
+  .page-title {
+    font-size: 28px;
+  }
+  /* Cash takes the full row; the plan and spending sit side by side under it */
+  .glance {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .glance-item:first-child {
+    grid-column: 1 / -1;
+  }
+  .glance-value {
+    font-size: 22px;
+  }
+  .money-bar .seg {
+    width: 100%;
+  }
+  .money-bar .seg-item {
+    padding: 0 4px;
+    font-size: 12.5px;
+  }
+}
+
+/* the ring's caption has to stay inside the ring */
+.budget-ring .label {
+  font-size: 11px;
+  line-height: 1.2;
+  max-width: 76px;
+  text-align: center;
+}
+@media (max-width: 720px) {
+  /* title and primary action share one row, so the figures start higher */
+  .page-head {
+    flex-wrap: nowrap;
+    padding: 8px 4px 0;
+  }
+  .page-head .page-sub {
+    font-size: 13px;
+  }
+  .page-actions {
+    flex: none;
   }
 }

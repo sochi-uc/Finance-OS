@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <IsPackable>false</IsPackable>
+    <!-- Same as the API's runtime image (no ICU), so culture bugs fail here, not in production -->
+    <InvariantGlobalization>true</InvariantGlobalization>
     <NoWarn>$(NoWarn);CA1001;CA2234;CA1063;CA1816</NoWarn>
   </PropertyGroup>
   <ItemGroup>

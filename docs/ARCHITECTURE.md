@@ -37,11 +37,11 @@ flowchart LR
 
 | Project | Responsibility | Depends on |
 |---|---|---|
-| `FinanceOs.Domain` | `Portfolio` aggregate (balances, holdings, budget, research), every money rule and limit (`Rules`), append-only records (ledger, FX quotes, activity, notes, snapshots) | nothing |
-| `FinanceOs.Application` | `PortfolioService` command pipeline, wire contracts, allow-list parsing, dashboard read model, sample data, v1 importer | Domain |
-| `FinanceOs.Infrastructure` | EF Core `FinanceDbContext` + Identity, `PortfolioStore`, `ApiKeyService`, `ChangeHub` (SSE fan-out) | Application |
+| `FinanceOs.Domain` | `Portfolio` aggregate (balances, holdings, budget, research), every money rule and limit (`Rules`), append-only records (ledger, FX quotes, activity, notes, snapshots). `Banking/`: `Account`, `BankTransaction`, `StatementImport`, `CategoryRule`, `Categoriser` | nothing |
+| `FinanceOs.Application` | `PortfolioService` command pipeline, wire contracts, allow-list parsing, dashboard read model, sample data, v1 importer. `Banking/`: `BankingService`, `StatementVerifier`, `CashflowAnalyzer`, `Reconciler` | Domain |
+| `FinanceOs.Infrastructure` | EF Core `FinanceDbContext` + Identity, `PortfolioStore`, `BankingStore`, `ApiKeyService`, `ChangeHub` (SSE fan-out). `Statements/`: UBA PDF and CSV readers. `Operations/`: backups and health checks | Application |
 | `FinanceOs.Api` | Host, endpoints, auth schemes and policies, security middleware, static SPA | Infrastructure |
-| `FinanceOs.Tests` | Domain money rules + HTTP-level security/behaviour tests (36) | Api |
+| `FinanceOs.Tests` | Domain money rules, statement parsing and cashflow analysis, HTTP-level security/behaviour tests (114) | Api |
 
 ## The command pipeline
 
@@ -76,7 +76,29 @@ Because every mutation returns the full dashboard, the client never computes bal
 
 - **Aggregate** (loaded whole, small): `Portfolios`, `Holdings`, `BudgetLines`, `Watchlist`.
 - **Append-only history** (written alongside, read with limits): `Ledger`, `Activity`, `Notes`, `FxQuotes`, `NetWorthSnapshots` (one row per month, overwritten within the month).
+- **Money**: `Accounts` (one small aggregate each, referenced by portfolio id, last 4 digits only), `BankTransactions` (append-only, unique per account by a fingerprint of date, amount, balance and narration), `StatementImports` (audit record of each upload and whether it added up), `CategoryRules` (payees the owner taught).
 - **Security**: `AspNet*` Identity tables, `ApiKeys` (SHA-256 hash and prefix only).
+
+## Money: from statement to insight
+
+```mermaid
+flowchart LR
+  U[Upload PDF or CSV + password] --> G{Bulkhead: 2 imports at once}
+  G --> R[Reader picks itself by file type<br/>UBA PDF via word coordinates, CSV by header names]
+  R -->|ParsedStatement, bank-neutral| V[StatementVerifier<br/>running balance chain, totals, opening + in - out = closing]
+  V --> C[Categoriser<br/>taught payees, then own transfers, then built-in rules]
+  C --> D[Fingerprint dedupe<br/>re-importing is safe]
+  D --> S[(BankTransactions + StatementImport)]
+  S --> A[CashflowAnalyzer: months, categories, recurring, fees, insights]
+  S --> Q[Reconciler: missing months, balance gaps, cash vs accounts]
+```
+
+- The readers are an anti-corruption layer: bank formats stop at `ParsedStatement`, so a new bank is one new `IStatementReader`.
+- A statement that doesn't add up is still saved, flagged `Verified = false`, and listed under Reconcile with the reasons.
+- The password opens the PDF in memory once. It is never stored or logged.
+- Limits: 10 MB per file, 20 s parse timeout, 120 pages, 5,000 lines, a 1 s safety timeout per regex on input capped at 600 characters.
+- Changing a category with "always" writes a `CategoryRule` and re-files that payee's earlier lines. Manual choices are never overwritten by rules.
+- Writes publish an SSE `banking` event; the Money view refetches.
 
 ## Real-time sync
 
@@ -92,8 +114,8 @@ Because every mutation returns the full dashboard, the client never computes bal
 web/src
 ├── api/          client.ts (fetch + CSRF header + ProblemDetails) · types.ts (mirrors Contracts.cs)
 ├── state/        usePortfolio (server-authoritative + SSE) · actions (dialog bus, form errors) · prefs (theme, privacy, routing, hotkeys)
-├── features/     Overview · Investments · Cash · Budget · Research · Journal · Settings · dialogs · CommandPalette · Workspace · AuthScreen
-├── ui/           Icon/BrandMark · Dialog/FormDialog (native <dialog>) · Select (glass listbox) · charts (Area, Donut, Sparkline, Range) · Toasts · Bits
+├── features/     Overview · Investments · Cash · Money (+ money/: Transactions, Reconcile, dialogs, labels) · Budget · Research · Journal · Settings · dialogs · CommandPalette · Workspace · AuthScreen
+├── ui/           Icon/BrandMark · Dialog/FormDialog (native <dialog>) · Select (glass listbox) · charts (Area, Donut, Sparkline, Range, FlowBars, Meter) · Toasts · Bits
 └── styles/       tokens (light-dark()) · base · app
 ```
 

@@ -1,0 +1,19 @@
+# Keep the build context small and free of host artefacts and private data.
+.git
+.github
+.claude
+**/node_modules
+**/bin
+**/obj
+web/dist
+server/src/FinanceOs.Api/wwwroot
+**/App_Data
+**/*.db
+**/*.db-*
+**/*.pdf
+**/*.csv
+**/*.xlsx
+.env
+.env.*
+docs/archive
+deploy

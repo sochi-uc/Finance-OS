@@ -1,4 +1,21 @@
-import type { ApiKey, BudgetCategory, Dashboard, Market, ProblemDetails, Side, User } from './types'
+import type {
+  Account,
+  AccountInput,
+  ApiKey,
+  BudgetCategory,
+  Cashflow,
+  Dashboard,
+  ImportResult,
+  Market,
+  ProblemDetails,
+  Reconcile,
+  Recategorised,
+  Side,
+  SpendCategory,
+  TransactionFilter,
+  TransactionPage,
+  User,
+} from './types'
 
 // Sent on every request. The API rejects cookie-authenticated writes without it (CSRF guard):
 // a cross-site form can't set custom headers, and a cross-site fetch would need a CORS preflight
@@ -36,9 +53,10 @@ export const setUnauthorizedHandler = (fn: () => void) => {
   onUnauthorized = fn
 }
 
-export async function request<T>(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
+export async function request<T>(path: string, init: { method?: string; body?: unknown; form?: FormData; signal?: AbortSignal } = {}): Promise<T> {
   const headers: Record<string, string> = { ...CLIENT_HEADER, Accept: 'application/json' }
   if (init.body !== undefined) headers['Content-Type'] = 'application/json'
+  // FormData: the browser sets multipart/form-data with its own boundary, so no Content-Type here.
 
   let res: Response
   try {
@@ -46,7 +64,7 @@ export async function request<T>(path: string, init: { method?: string; body?: u
       method: init.method ?? 'GET',
       headers,
       credentials: 'same-origin',
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      body: init.form ?? (init.body === undefined ? undefined : JSON.stringify(init.body)),
       signal: init.signal,
     })
   } catch (err) {
@@ -65,6 +83,14 @@ const post = <T = Dashboard>(path: string, body?: unknown) => request<T>(path, {
 const put = <T = Dashboard>(path: string, body: unknown) => request<T>(path, { method: 'PUT', body })
 const del = <T = Dashboard>(path: string) => request<T>(path, { method: 'DELETE' })
 const seg = encodeURIComponent
+
+/** ?a=1&b=2 from the defined, non-empty values only. */
+function query(params: object): string {
+  const q = new URLSearchParams()
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== '') q.set(k, String(v))
+  const s = q.toString()
+  return s ? `?${s}` : ''
+}
 
 export const api = {
   me: () => request<User>('/auth/me'),
@@ -99,6 +125,24 @@ export const api = {
 
   loadSample: () => post('/portfolio/sample'),
   importLegacy: (state: unknown) => post('/import/legacy', state),
+
+  // Money: bank and wallet accounts, imported statements, cashflow and reconciliation.
+  accounts: (signal?: AbortSignal) => request<Account[]>('/accounts', { signal }),
+  addAccount: (a: AccountInput) => post<Account>('/accounts', a),
+  updateAccount: (id: string, a: AccountInput) => put<Account>(`/accounts/${id}`, a),
+  removeAccount: (id: string) => del<void>(`/accounts/${id}`),
+  importStatement: (accountId: string, file: File, password: string) => {
+    const form = new FormData()
+    form.append('file', file)
+    if (password) form.append('password', password)
+    return request<ImportResult>(`/accounts/${accountId}/statements`, { method: 'POST', form })
+  },
+  transactions: (f: TransactionFilter, signal?: AbortSignal) => request<TransactionPage>(`/transactions${query(f)}`, { signal }),
+  recategorise: (id: number, category: SpendCategory, remember: boolean) =>
+    put<Recategorised>(`/transactions/${id}/category`, { category, remember }),
+  reclassify: () => post<{ checked: number; changed: number }>('/transactions/reclassify'),
+  cashflow: (f: { account?: string; from?: string; to?: string }, signal?: AbortSignal) => request<Cashflow>(`/cashflow${query(f)}`, { signal }),
+  reconcile: (signal?: AbortSignal) => request<Reconcile>('/reconcile', { signal }),
 
   keys: () => request<ApiKey[]>('/keys'),
   createKey: (name: string, readOnly: boolean) => post<{ key: ApiKey; secret: string }>('/keys', { name, readOnly }),

@@ -5,6 +5,7 @@ import { Card, Money } from '../ui/Bits'
 import { AreaChart } from '../ui/charts'
 import Icon from '../ui/Icon'
 
+/** The Cash section of the Money page: wallets, exchange rate and dollar funding. */
 export default function Cash() {
   const { data, open } = useApp()
   const v = data.valuation
@@ -13,21 +14,7 @@ export default function Cash() {
   const fxVsCost = v.avgUsdCost ? ((fx - v.avgUsdCost) / v.avgUsdCost) * 100 : 0
 
   return (
-    <div className="page">
-      <header className="page-head">
-        <div>
-          <h1 className="page-title">Cash</h1>
-          <p className="page-sub">
-            <Money>{ngn(v.cashNgn)}</Money> across Naira and dollars
-          </p>
-        </div>
-        <div className="page-actions">
-          <button type="button" className="btn" onClick={() => open({ kind: 'balances' })}>
-            <Icon name="pencil" size={15} /> Set balances
-          </button>
-        </div>
-      </header>
-
+    <>
       <div className="wallets">
         <article className="wallet wallet--ngn">
           <div className="wallet-head">
@@ -122,6 +109,6 @@ export default function Cash() {
           </dl>
         </Card>
       </div>
-    </div>
+    </>
   )
 }

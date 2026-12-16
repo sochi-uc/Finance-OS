@@ -21,6 +21,11 @@ public sealed class ChangeHub : IChangeNotifier
         foreach (var channel in streams.Values) channel.Writer.TryWrite(version);
     }
 
+    /// <summary>Signal value for "accounts or transactions changed" (-1 is the heartbeat).</summary>
+    public const int BankingSignal = -2;
+
+    public void PublishBanking(string ownerId) => Publish(ownerId, BankingSignal);
+
     public bool CanSubscribe(string ownerId) =>
         !_subs.TryGetValue(ownerId, out var streams) || streams.Count < MaxStreamsPerOwner;
 

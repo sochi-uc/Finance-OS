@@ -23,4 +23,8 @@ EXPOSE 8787
 # App_Data holds the SQLite DB and Data Protection keys: mount a volume there.
 VOLUME ["/app/App_Data"]
 USER $APP_UID
+# No shell or curl in this image, so the app probes itself: it calls /healthz/ready (database,
+# disk, backups) and exits 0 or 1. Docker marks the container unhealthy after 3 misses in a row.
+HEALTHCHECK --interval=30s --timeout=6s --start-period=40s --retries=3 \
+  CMD ["dotnet", "FinanceOs.Api.dll", "--healthcheck"]
 ENTRYPOINT ["dotnet", "FinanceOs.Api.dll"]

@@ -10,6 +10,9 @@ namespace FinanceOs.Application;
 public interface IPortfolioStore
 {
     Task<Portfolio?> GetAsync(string ownerId, CancellationToken ct);
+
+    /// <summary>The owner's portfolio id without loading the aggregate.</summary>
+    Task<Guid?> GetIdAsync(string ownerId, CancellationToken ct);
     void Add(Portfolio portfolio);
 
     void Append(LedgerEntry entry);
@@ -40,6 +43,9 @@ public sealed record History(
 public interface IChangeNotifier
 {
     void Publish(string ownerId, int version);
+
+    /// <summary>Accounts or transactions changed; open sessions refetch the Card view.</summary>
+    void PublishBanking(string ownerId);
 }
 
 /// <summary>Who performed a command: shown in the activity feed and on ledger entries.</summary>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { DialogSpec } from '../state/actions'
-import type { View } from '../state/prefs'
+import type { MoneySection, View } from '../state/prefs'
 import Icon from '../ui/Icon'
 
 interface Command {
@@ -16,7 +16,7 @@ interface Command {
 export default function CommandPalette({ open, onClose, go, act, onPrivacy }: {
   open: boolean
   onClose: () => void
-  go: (v: View) => void
+  go: (v: View, section?: MoneySection) => void
   act: (d: DialogSpec) => void
   onPrivacy: () => void
 }) {
@@ -39,10 +39,11 @@ export default function CommandPalette({ open, onClose, go, act, onPrivacy }: {
       { id: 'privacy', label: 'Toggle privacy mode', group: 'Actions', icon: 'eyeOff', hint: 'H', run: onPrivacy },
       { id: 'g-o', label: 'Overview', group: 'Go to', icon: 'overview', hint: '1', run: () => go('overview') },
       { id: 'g-i', label: 'Investments', group: 'Go to', icon: 'investments', hint: '2', run: () => go('investments') },
-      { id: 'g-c', label: 'Cash', group: 'Go to', icon: 'cash', hint: '3', run: () => go('cash') },
-      { id: 'g-b', label: 'Budget', group: 'Go to', icon: 'budget', hint: '4', run: () => go('budget') },
-      { id: 'g-r', label: 'Research', group: 'Go to', icon: 'research', hint: '5', run: () => go('research') },
-      { id: 'g-j', label: 'Journal', group: 'Go to', icon: 'journal', hint: '6', run: () => go('journal') },
+      { id: 'g-m', label: 'Money: cash and accounts', group: 'Go to', icon: 'cash', hint: '3', run: () => go('money', 'cash') },
+      { id: 'g-b', label: 'Budget', group: 'Go to', icon: 'budget', run: () => go('money', 'budget') },
+      { id: 'g-sp', label: 'Spending from statements', group: 'Go to', icon: 'card', run: () => go('money', 'spending') },
+      { id: 'g-r', label: 'Research', group: 'Go to', icon: 'research', hint: '4', run: () => go('research') },
+      { id: 'g-j', label: 'Journal', group: 'Go to', icon: 'journal', hint: '5', run: () => go('journal') },
       { id: 'g-s', label: 'Settings', group: 'Go to', icon: 'settings', run: () => go('settings') },
     ],
     [act, go, onPrivacy],

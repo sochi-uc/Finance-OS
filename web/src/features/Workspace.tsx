@@ -7,23 +7,21 @@ import { usePortfolio } from '../state/usePortfolio'
 import { Money, Spinner } from '../ui/Bits'
 import Icon, { BrandMark } from '../ui/Icon'
 import { ToastRegion, useToasts } from '../ui/Toasts'
-import Budget from './Budget'
-import Cash from './Cash'
 import CommandPalette from './CommandPalette'
 import { DialogHost } from './dialogs'
 import Investments from './Investments'
 import Journal from './Journal'
+import MoneyView from './Money'
 import Overview from './Overview'
 import Research from './Research'
 import Settings from './Settings'
 
-const NAV: { view: View; label: string; icon: string; key: string }[] = [
+const NAV: { view: View; label: string; short?: string; icon: string; key: string }[] = [
   { view: 'overview', label: 'Overview', icon: 'overview', key: '1' },
-  { view: 'investments', label: 'Investments', icon: 'investments', key: '2' },
-  { view: 'cash', label: 'Cash', icon: 'cash', key: '3' },
-  { view: 'budget', label: 'Budget', icon: 'budget', key: '4' },
-  { view: 'research', label: 'Research', icon: 'research', key: '5' },
-  { view: 'journal', label: 'Journal', icon: 'journal', key: '6' },
+  { view: 'investments', label: 'Investments', short: 'Invest', icon: 'investments', key: '2' },
+  { view: 'money', label: 'Money', icon: 'cash', key: '3' },
+  { view: 'research', label: 'Research', icon: 'research', key: '4' },
+  { view: 'journal', label: 'Journal', icon: 'journal', key: '5' },
 ]
 
 export default function Workspace({ user, theme, onTheme, privacy, onPrivacy, onSignOut }: {
@@ -37,7 +35,7 @@ export default function Workspace({ user, theme, onTheme, privacy, onPrivacy, on
   const { toasts, push, dismiss } = useToasts()
   const onError = useCallback((m: string) => push(m, 'error'), [push])
   const { data, error, live, reload, run } = usePortfolio(onError)
-  const [view, go] = useView()
+  const [view, go, section] = useView()
   const [dialog, setDialog] = useState<DialogSpec | null>(null)
   const [palette, setPalette] = useState(false)
 
@@ -143,8 +141,7 @@ export default function Workspace({ user, theme, onTheme, privacy, onPrivacy, on
           <main id="main" className="content" tabIndex={-1}>
             {view === 'overview' && <Overview go={go} />}
             {view === 'investments' && <Investments />}
-            {view === 'cash' && <Cash />}
-            {view === 'budget' && <Budget />}
+            {view === 'money' && <MoneyView section={section} onSection={(s) => go('money', s)} />}
             {view === 'research' && <Research />}
             {view === 'journal' && <Journal />}
             {view === 'settings' && <Settings user={user} theme={theme} onTheme={onTheme} privacy={privacy} onPrivacy={onPrivacy} onSignOut={onSignOut} />}
@@ -155,7 +152,7 @@ export default function Workspace({ user, theme, onTheme, privacy, onPrivacy, on
           {NAV.filter((n) => n.view !== 'journal').map((n) => (
             <a key={n.view} href={`#/${n.view}`} className={`tab${view === n.view ? ' is-active' : ''}`} aria-current={view === n.view ? 'page' : undefined}>
               <Icon name={n.icon} size={22} />
-              <span>{n.label}</span>
+              <span>{n.short ?? n.label}</span>
             </a>
           ))}
           <a href="#/settings" className={`tab${view === 'settings' || view === 'journal' ? ' is-active' : ''}`}>

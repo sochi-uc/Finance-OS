@@ -206,3 +206,106 @@ export function RangeBar({ support, resistance, price, pct }: { support: number;
     </div>
   )
 }
+
+export interface FlowBar {
+  label: string
+  in: number
+  out: number
+  missing?: boolean
+}
+
+/**
+ * Money in vs money out per period: paired bars, in first. A period with no data (a missing statement)
+ * draws a dashed placeholder instead of two zero bars, so a gap never reads as "spent nothing".
+ * Hover, tap or arrow keys show the exact figures; `format` renders them (and respects privacy mode).
+ */
+export function FlowBars({ bars, height = 220, format, ariaLabel }: { bars: FlowBar[]; height?: number; format: (v: number) => string; ariaLabel: string }) {
+  const [ref, width] = useWidth<HTMLDivElement>()
+  const [hover, setHover] = useState<number | null>(null)
+  const pad = { t: 8, b: 24 }
+  const plot = height - pad.t - pad.b
+  const max = Math.max(1, ...bars.map((b) => Math.max(b.in, b.out)))
+  const slot = width / Math.max(1, bars.length)
+  const bw = Math.max(2, Math.min(14, (slot - 6) / 2))
+  const y = (v: number) => pad.t + plot - (v / max) * plot
+  const labelEvery = Math.max(1, Math.ceil(bars.length / Math.max(2, Math.floor(width / 56))))
+  const h = hover != null ? bars[hover] : null
+
+  return (
+    <div ref={ref} className="chart flow">
+      <svg
+        width={width}
+        height={height}
+        role="img"
+        aria-label={ariaLabel}
+        tabIndex={0}
+        onPointerMove={(e) => {
+          const r = e.currentTarget.getBoundingClientRect()
+          setHover(Math.min(bars.length - 1, Math.max(0, Math.floor((e.clientX - r.left) / slot))))
+        }}
+        onPointerLeave={() => setHover(null)}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowLeft') setHover(Math.max(0, (hover ?? bars.length) - 1))
+          else if (e.key === 'ArrowRight') setHover(Math.min(bars.length - 1, (hover ?? -1) + 1))
+          else if (e.key === 'Escape') setHover(null)
+        }}
+        onBlur={() => setHover(null)}
+      >
+        {[0.25, 0.5, 0.75].map((f) => (
+          <line key={f} className="chart-grid" x1={0} x2={width} y1={pad.t + f * plot} y2={pad.t + f * plot} />
+        ))}
+        {bars.map((b, i) => {
+          const cx = slot * i + slot / 2
+          return (
+            <g key={b.label + i} className={hover != null && hover !== i ? 'is-dim' : undefined}>
+              {hover === i && <rect className="flow-hover" x={slot * i + 1} y={pad.t} width={slot - 2} height={plot} rx={6} />}
+              {b.missing ? (
+                <rect className="flow-missing" x={cx - bw} y={pad.t + plot - 18} width={bw * 2} height={18} rx={3} />
+              ) : (
+                <>
+                  <rect className="flow-in" x={cx - bw - 1} y={y(b.in)} width={bw} height={Math.max(0, pad.t + plot - y(b.in))} rx={Math.min(3, bw / 2)} />
+                  <rect className="flow-out" x={cx + 1} y={y(b.out)} width={bw} height={Math.max(0, pad.t + plot - y(b.out))} rx={Math.min(3, bw / 2)} />
+                </>
+              )}
+              {(i % labelEvery === 0 || i === bars.length - 1) && (
+                <text x={cx} y={height - 6} className="chart-label" textAnchor="middle">
+                  {b.label}
+                </text>
+              )}
+            </g>
+          )
+        })}
+      </svg>
+      {h && hover != null && (
+        <div className="flow-tip glass" style={{ insetInlineStart: Math.min(Math.max(8, slot * hover + slot / 2 - 90), width - 188) }} role="status">
+          <strong>{h.label}</strong>
+          {h.missing ? (
+            <span className="muted">No statement for this month</span>
+          ) : (
+            <>
+              <span className="flow-tip-row">
+                <span className="swatch flow-in-swatch" /> In <span className="money num">{format(h.in)}</span>
+              </span>
+              <span className="flow-tip-row">
+                <span className="swatch flow-out-swatch" /> Out <span className="money num">{format(h.out)}</span>
+              </span>
+              <span className="flow-tip-row muted">
+                Net <span className="money num">{(h.in - h.out >= 0 ? '+' : '−') + format(Math.abs(h.in - h.out))}</span>
+              </span>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** A horizontal share bar: the only colour on a row, so the amount next to it stays the thing you read. */
+export function Meter({ value, max, tone = 'accent' }: { value: number; max: number; tone?: 'accent' | 'gain' | 'loss' | 'warn' }) {
+  const w = max > 0 ? Math.max(2, Math.min(100, (value / max) * 100)) : 0
+  return (
+    <span className={`meter meter--${tone}`} aria-hidden="true">
+      <span style={{ inlineSize: `${w}%` }} />
+    </span>
+  )
+}

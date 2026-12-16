@@ -15,6 +15,7 @@ const COLOR: Record<BudgetCategory, string> = {
   invest: 'var(--cat-1)',
 }
 
+/** The Budget section of the Money page: the monthly plan. */
 export default function Budget() {
   const { data, open, run, toast } = useApp()
   const s = data.budgetSummary
@@ -36,19 +37,7 @@ export default function Budget() {
     })
 
   return (
-    <div className="page">
-      <header className="page-head">
-        <div>
-          <h1 className="page-title">Budget</h1>
-          <p className="page-sub">Your monthly plan</p>
-        </div>
-        <div className="page-actions">
-          <button type="button" className="btn btn--primary" onClick={() => open({ kind: 'budget' })}>
-            <Icon name="plus" size={16} stroke={2} /> Add line
-          </button>
-        </div>
-      </header>
-
+    <>
       {data.budget.length === 0 ? (
         <Card>
           <Empty
@@ -151,6 +140,6 @@ export default function Budget() {
           </div>
         </>
       )}
-    </div>
+    </>
   )
 }

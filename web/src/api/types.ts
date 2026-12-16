@@ -154,3 +154,209 @@ export interface ProblemDetails {
   detail?: string
   errors?: Record<string, string[]>
 }
+
+// ------------------------------------------------------------------ money (accounts and statements)
+
+export type AccountKind = 'bank' | 'wallet' | 'broker' | 'card'
+export type SpendCategory =
+  | 'other' | 'food' | 'transport' | 'airtime' | 'bills' | 'shopping' | 'school' | 'giving' | 'investing'
+  | 'fees' | 'cash' | 'transfer' | 'self' | 'income' | 'dividends' | 'refund'
+
+export interface Account {
+  id: string
+  name: string
+  institution: string
+  kind: AccountKind
+  currency: Currency
+  mask: string
+  balance: number
+  balanceAsOf: string | null
+  transactions: number
+  firstOn: string | null
+  lastOn: string | null
+  hasHolder: boolean
+}
+
+export interface AccountInput {
+  name: string
+  institution: string
+  kind: AccountKind
+  currency: Currency
+  mask?: string
+  balance?: number
+  balanceAsOf?: string
+}
+
+export interface ImportResult {
+  importId: string
+  accountId: string
+  accountName: string
+  source: string
+  from: string
+  to: string
+  opening: number
+  closing: number
+  totalIn: number
+  totalOut: number
+  lines: number
+  added: number
+  skipped: number
+  verified: boolean
+  issues: string[]
+}
+
+export interface Transaction {
+  id: number
+  accountId: string
+  accountName: string
+  postedOn: string
+  narration: string
+  counterparty: string
+  amount: number
+  balance: number | null
+  category: SpendCategory
+  categorySource: 'rule' | 'learned' | 'manual'
+}
+
+export interface TransactionFilter {
+  account?: string
+  from?: string
+  to?: string
+  category?: SpendCategory
+  direction?: 'in' | 'out'
+  q?: string
+  offset?: number
+  limit?: number
+}
+
+export interface TransactionPage {
+  items: Transaction[]
+  total: number
+  offset: number
+  limit: number
+  sumIn: number
+  sumOut: number
+}
+
+export interface Recategorised {
+  transaction: Transaction
+  alsoUpdated: number
+  remembered: boolean
+}
+
+export interface MonthFlow {
+  month: string
+  in: number
+  out: number
+  spending: number
+  net: number
+  closing: number | null
+  hasData: boolean
+}
+
+export interface CategoryFlow {
+  key: SpendCategory
+  direction: 'in' | 'out'
+  amount: number
+  count: number
+  sharePct: number
+  lastMonth: number
+  priorAvg: number
+}
+
+export interface Recurring {
+  counterparty: string
+  category: SpendCategory
+  amount: number
+  cadence: 'weekly' | 'fortnightly' | 'monthly' | 'quarterly'
+  monthlyCost: number
+  count: number
+  lastOn: string
+  nextOn: string
+  active: boolean
+}
+
+export interface Counterparty {
+  name: string
+  category: SpendCategory
+  amount: number
+  count: number
+}
+
+export interface Insight {
+  tone: 'good' | 'warn' | 'info'
+  title: string
+  body: string
+}
+
+export interface Cashflow {
+  currency: Currency
+  accountId: string | null
+  from: string | null
+  to: string | null
+  dataFrom: string | null
+  dataTo: string | null
+  totals: {
+    in: number
+    out: number
+    net: number
+    spending: number
+    invested: number
+    fees: number
+    movedBetweenAccounts: number
+    savingsRatePct: number
+    avgMonthlySpending: number
+    transactions: number
+    months: number
+  }
+  months: MonthFlow[]
+  categories: CategoryFlow[]
+  recurring: Recurring[]
+  topPayees: Counterparty[]
+  topPayers: Counterparty[]
+  fees: { total: number; count: number; breakdown: { label: string; amount: number; count: number }[] }
+  largest: Transaction[]
+  balance: { on: string; value: number }[]
+  weekdaySpend: number[]
+  insights: Insight[]
+}
+
+export interface CashCheck {
+  inFinanceOs: number
+  inAccounts: number
+  difference: number
+  accounts: number
+}
+
+export interface Reconcile {
+  accounts: {
+    id: string
+    name: string
+    institution: string
+    currency: Currency
+    balance: number
+    balanceAsOf: string | null
+    imports: number
+    unverified: number
+    coverageFrom: string | null
+    coverageTo: string | null
+    missingMonths: string[]
+    chainBreaks: { on: string; expected: number; actual: number }[]
+  }[]
+  ngn: CashCheck
+  usd: CashCheck
+  checks: { status: 'ok' | 'warn' | 'fail'; title: string; detail: string }[]
+  imports: {
+    id: string
+    accountId: string
+    accountName: string
+    at: string
+    source: string
+    from: string
+    to: string
+    added: number
+    skipped: number
+    verified: boolean
+    issues: string
+  }[]
+}

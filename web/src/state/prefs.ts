@@ -40,26 +40,33 @@ export function usePrivacy() {
   return [hidden, toggle] as const
 }
 
-export const VIEWS = ['overview', 'investments', 'cash', 'budget', 'research', 'journal', 'settings'] as const
+export const VIEWS = ['overview', 'investments', 'money', 'research', 'journal', 'settings'] as const
 export type View = (typeof VIEWS)[number]
 
-const fromHash = (): View => {
-  const v = window.location.hash.replace(/^#\/?/, '') as View
-  return VIEWS.includes(v) ? v : 'overview'
+export const MONEY_SECTIONS = ['cash', 'budget', 'spending', 'activity', 'reconcile'] as const
+export type MoneySection = (typeof MONEY_SECTIONS)[number]
+
+const readHash = (): { view: View; section: MoneySection } => {
+  const [head = '', tail = ''] = window.location.hash.replace(/^#\/?/, '').split('/')
+  // Cash and Budget used to be pages of their own; keep old links and bookmarks working.
+  if (head === 'cash' || head === 'budget') return { view: 'money', section: head }
+  const view = VIEWS.includes(head as View) ? (head as View) : 'overview'
+  const section = MONEY_SECTIONS.includes(tail as MoneySection) ? (tail as MoneySection) : 'cash'
+  return { view, section }
 }
 
 /** View lives in the URL hash: refresh, back/forward and deep links all work. */
 export function useView() {
-  const [view, setView] = useState<View>(fromHash)
+  const [route, setRoute] = useState(readHash)
   useEffect(() => {
-    const on = () => setView(fromHash())
+    const on = () => setRoute(readHash())
     window.addEventListener('hashchange', on)
     return () => window.removeEventListener('hashchange', on)
   }, [])
-  const go = useCallback((v: View) => {
-    window.location.hash = `/${v}`
+  const go = useCallback((v: View, section?: MoneySection) => {
+    window.location.hash = section ? `/${v}/${section}` : `/${v}`
   }, [])
-  return [view, go] as const
+  return [route.view, go, route.section] as const
 }
 
 function isEditable(el: EventTarget | null) {
