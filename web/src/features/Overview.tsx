@@ -3,7 +3,7 @@ import { api } from '../api/client'
 import type { Dashboard } from '../api/types'
 import { ago, compact, month, ngn, pct, signed, tone, usd } from '../lib/format'
 import { useApp } from '../state/actions'
-import type { View } from '../state/prefs'
+import type { MoneySection, View } from '../state/prefs'
 import { Card, Delta, Money } from '../ui/Bits'
 import { AreaChart, Donut, type Slice } from '../ui/charts'
 import Icon from '../ui/Icon'
@@ -15,7 +15,7 @@ const SLICE_COLORS: Record<string, string> = {
   'usd-cash': 'var(--cat-3)',
 }
 
-export default function Overview({ go }: { go: (v: View) => void }) {
+export default function Overview({ go }: { go: (v: View, section?: MoneySection) => void }) {
   const { data, open } = useApp()
   const v = data.valuation
   const isEmpty = data.holdings.length === 0 && v.netWorth === 0 && data.budget.length === 0
@@ -28,7 +28,7 @@ export default function Overview({ go }: { go: (v: View) => void }) {
 
       <div className="kpis">
         <Kpi label="Investments" value={ngn(v.investmentsNgn)} sub={<Delta value={v.unrealizedPnlPct} size="sm" />} onClick={() => go('investments')} />
-        <Kpi label="Cash" value={ngn(v.cashNgn)} sub={<span className="muted">{ngn(v.ngnCash)} + {usd(v.usdCash)}</span>} onClick={() => go('money')} />
+        <Kpi label="Cash" value={ngn(v.cashNgn)} sub={<span className="muted">{ngn(v.ngnCash)} + {usd(v.usdCash)}</span>} onClick={() => go('money', 'cash')} />
         <Kpi
           label="Unrealized P&L"
           value={signed(v.unrealizedPnl, ngn)}
@@ -40,7 +40,7 @@ export default function Overview({ go }: { go: (v: View) => void }) {
           label="Savings rate"
           value={`${data.budgetSummary.savingsRatePct.toFixed(0)}%`}
           sub={<span className="muted">of monthly income</span>}
-          onClick={() => go('budget')}
+          onClick={() => go('money', 'budget')}
           plain
         />
       </div>

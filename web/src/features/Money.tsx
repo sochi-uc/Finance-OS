@@ -1,30 +1,29 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Account, Cashflow, TransactionFilter } from '../api/types'
-import { ngn } from '../lib/format'
+import { ngn, usd } from '../lib/format'
 import { useApp } from '../state/actions'
+import type { MoneySection } from '../state/prefs'
 import { useMoney, windowStart, type Range } from '../state/useMoney'
 import { Card, Empty, Money as Amount, Segmented, Spinner } from '../ui/Bits'
 import { AreaChart, FlowBars, Meter } from '../ui/charts'
 import Icon from '../ui/Icon'
 import Select from '../ui/Select'
+import Budget from './Budget'
 import Cash from './Cash'
 import { AccountDialog, ImportDialog } from './money/dialogs'
 import { CADENCE, CATEGORY, amount, fullDate, monthYear, shortDate, signedAmount } from './money/labels'
 import Reconcile from './money/Reconcile'
 import Transactions from './money/Transactions'
 
-type Tab = 'cash' | 'overview' | 'transactions' | 'reconcile'
 type Open = { kind: 'import' } | { kind: 'account'; account?: Account } | null
 
 /**
- * Money: the cash you hold, and what went in and out of your accounts according to bank statements. Four
- * tabs: "what do I have?" (cash), "where does it go?" (spending), "what was that?" (transactions) and
- * "can I trust these numbers?" (reconcile).
+ * Money: one place for the cash you hold, the monthly plan and what your bank statements say happened.
+ * Three headline figures sit above five sections; the section lives in the URL (#/money/budget).
  */
-export default function Money() {
+export default function Money({ section: tab, onSection: setTab }: { section: MoneySection; onSection: (s: MoneySection) => void }) {
   const [accountId, setAccountId] = useState<string>('all')
   const [range, setRange] = useState<Range>('12m')
-  const [tab, setTab] = useState<Tab>('cash')
   const [filter, setFilter] = useState<TransactionFilter>({})
   const [dialog, setDialog] = useState<Open>(null)
   const { accounts, cashflow, reconcile, error, stamp, reload } = useMoney(accountId, range)
@@ -37,7 +36,7 @@ export default function Money() {
 
   const showTransactions = (f: TransactionFilter) => {
     setFilter(f)
-    setTab('transactions')
+    setTab('activity')
   }
 
   const ready = accounts && cashflow && reconcile ? { accounts, cashflow, reconcile } : null
@@ -45,25 +44,15 @@ export default function Money() {
   const lastOn = scoped.map((a) => a.lastOn).filter((d): d is string => !!d).sort().at(-1) ?? null
   const from = windowStart(lastOn, range)
   const hasData = !!accounts?.some((a) => a.transactions > 0)
-  const statements = tab !== 'cash' && !!ready && hasData
+  const isStatementTab = tab === 'spending' || tab === 'activity' || tab === 'reconcile'
+  const statements = isStatementTab && !!ready && hasData
+  const plan = data.budgetSummary
+  const spent = ready?.cashflow.totals
 
   const accountOptions = [
     { value: 'all', label: 'All accounts', hint: (accounts?.length ?? 0) > 1 ? `${accounts!.length} accounts` : undefined },
     ...(accounts ?? []).map((a) => ({ value: a.id, label: a.name, hint: a.mask ? `•••• ${a.mask}` : a.institution })),
   ]
-
-  const sub =
-    tab === 'cash' ? (
-      <>
-        <Amount>{ngn(data.valuation.cashNgn)}</Amount> across Naira and dollars
-      </>
-    ) : !statements ? (
-      'Statements in, clear answers out'
-    ) : ready.cashflow.dataFrom && ready.cashflow.dataTo ? (
-      `${scoped.length === 1 ? scoped[0]!.name : `${scoped.length} accounts`} · statements from ${monthYear(ready.cashflow.dataFrom)} to ${monthYear(ready.cashflow.dataTo)}`
-    ) : (
-      'No statements in this period'
-    )
 
   const statementBody = () => {
     if (!ready) {
@@ -98,7 +87,7 @@ export default function Money() {
         </Card>
       )
     }
-    if (tab === 'transactions') {
+    if (tab === 'activity') {
       return <Transactions accountId={accountId === 'all' ? undefined : accountId} from={from} filter={filter} onFilter={setFilter} stamp={stamp} currency={ready.cashflow.currency} onChanged={() => void reload()} />
     }
     if (tab === 'reconcile') {
@@ -116,32 +105,71 @@ export default function Money() {
     return <Overview flow={ready.cashflow} onShow={showTransactions} />
   }
 
+  const action =
+    tab === 'cash' ? (
+      <button type="button" className="btn btn--primary" onClick={() => open({ kind: 'balances' })}>
+        <Icon name="pencil" size={15} /> Set balances
+      </button>
+    ) : tab === 'budget' ? (
+      <button type="button" className="btn btn--primary" onClick={() => open({ kind: 'budget' })}>
+        <Icon name="plus" size={16} stroke={2} /> Add line
+      </button>
+    ) : statements ? (
+      <button type="button" className="btn btn--primary" onClick={() => setDialog({ kind: 'import' })}>
+        <Icon name="upload" size={16} stroke={2} /> Import statement
+      </button>
+    ) : null
+
+  const span =
+    statements && ready.cashflow.dataFrom && ready.cashflow.dataTo
+      ? `${scoped.length === 1 ? scoped[0]!.name : `${scoped.length} accounts`} · statements from ${monthYear(ready.cashflow.dataFrom)} to ${monthYear(ready.cashflow.dataTo)}`
+      : 'What you hold, what you planned and where it went'
+
   return (
     <div className="page">
-      <Head
-        sub={sub}
-        actions={
-          tab === 'cash' ? (
-            <button type="button" className="btn" onClick={() => open({ kind: 'balances' })}>
-              <Icon name="pencil" size={15} /> Set balances
-            </button>
-          ) : statements ? (
-            <button type="button" className="btn btn--primary" onClick={() => setDialog({ kind: 'import' })}>
-              <Icon name="upload" size={16} stroke={2} /> Import statement
-            </button>
-          ) : null
-        }
-      />
+      <Head sub={span} actions={action} />
+
+      <div className="glance" role="group" aria-label="Money at a glance">
+        <button type="button" className={`glance-item card${tab === 'cash' ? ' is-active' : ''}`} onClick={() => setTab('cash')}>
+          <span className="label">Cash on hand</span>
+          <Amount className="glance-value">{ngn(data.valuation.cashNgn)}</Amount>
+          <span className="glance-sub muted">
+            <Amount>{ngn(data.valuation.ngnCash)}</Amount> + <Amount>{usd(data.valuation.usdCash)}</Amount>
+          </span>
+        </button>
+        <button type="button" className={`glance-item card${tab === 'budget' ? ' is-active' : ''}`} onClick={() => setTab('budget')}>
+          <span className="label">{plan.unallocated < 0 ? 'Over plan' : 'Left to plan'}</span>
+          <Amount className={`glance-value${plan.unallocated < 0 ? ' tone-loss' : ''}`}>{ngn(Math.abs(plan.unallocated))}</Amount>
+          <span className="glance-sub muted">
+            of <Amount>{ngn(plan.income)}</Amount> monthly income
+          </span>
+        </button>
+        <button type="button" className={`glance-item card${isStatementTab ? ' is-active' : ''}`} onClick={() => setTab('spending')}>
+          <span className="label">Monthly spending</span>
+          {hasData && spent ? (
+            <>
+              <Amount className="glance-value">{amount(spent.avgMonthlySpending, ready!.cashflow.currency)}</Amount>
+              <span className="glance-sub muted">average from statements</span>
+            </>
+          ) : (
+            <>
+              <span className="glance-value muted">No data yet</span>
+              <span className="glance-sub muted">Import a statement</span>
+            </>
+          )}
+        </button>
+      </div>
 
       <div className="toolbar money-bar">
-        <Segmented<Tab>
+        <Segmented<MoneySection>
           label="Section"
           value={tab}
           onChange={setTab}
           options={[
             { value: 'cash', label: 'Cash' },
-            { value: 'overview', label: 'Spending' },
-            { value: 'transactions', label: 'Transactions' },
+            { value: 'budget', label: 'Budget' },
+            { value: 'spending', label: 'Spending' },
+            { value: 'activity', label: 'Activity' },
             { value: 'reconcile', label: reconcile?.checks.some((c) => c.status === 'fail') ? 'Reconcile •' : 'Reconcile' },
           ]}
         />
@@ -164,7 +192,7 @@ export default function Money() {
         )}
       </div>
 
-      {tab === 'cash' ? <Cash /> : statementBody()}
+      {tab === 'cash' ? <Cash /> : tab === 'budget' ? <Budget /> : statementBody()}
 
       {dialog?.kind === 'import' && ready && (
         <ImportDialog accounts={ready.accounts} preselect={accountId === 'all' ? undefined : accountId} onClose={() => setDialog(null)} onDone={() => void reload()} />

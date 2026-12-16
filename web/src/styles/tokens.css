@@ -12,13 +12,13 @@
 
   /* Concentric radii */
   --r-window: 28px;
-  --r-panel: 22px;
+  --r-panel: 20px;
   --r-card: 16px;
   --r-control: 12px;
   --r-chip: 8px;
   --r-pill: 999px;
 
-  --gap: 14px;
+  --gap: 16px;
   --sidebar-w: 248px;
   --content-max: 1240px;
 
@@ -30,7 +30,7 @@
   /* Ink */
   --text: light-dark(#0b0c10, #f5f6f8);
   --text-2: light-dark(#474b55, #b5b9c3);
-  --text-3: light-dark(#6c717c, #868b96);
+  --text-3: light-dark(#5b606b, #9499a4);
   --accent: light-dark(#4f46e5, #7c74ff);
   --accent-soft: light-dark(rgb(79 70 229 / 0.12), rgb(124 116 255 / 0.18));
   --focus: light-dark(#4f46e5, #9d97ff);
@@ -43,9 +43,9 @@
 
   /* Wallpaper */
   --bg: light-dark(#eef0f5, #07080c);
-  --glow-1: light-dark(rgb(99 102 241 / 0.20), rgb(92 84 255 / 0.22));
-  --glow-2: light-dark(rgb(16 185 129 / 0.14), rgb(20 184 140 / 0.12));
-  --glow-3: light-dark(rgb(232 193 103 / 0.16), rgb(232 193 103 / 0.07));
+  --glow-1: light-dark(rgb(99 102 241 / 0.10), rgb(92 84 255 / 0.13));
+  --glow-2: light-dark(rgb(16 185 129 / 0.07), rgb(20 184 140 / 0.06));
+  --glow-3: light-dark(rgb(232 193 103 / 0.08), rgb(232 193 103 / 0.04));
 
   /* Glass (navigation / control layer only) */
   --glass-fill: light-dark(rgb(255 255 255 / 0.62), rgb(22 24 32 / 0.58));
