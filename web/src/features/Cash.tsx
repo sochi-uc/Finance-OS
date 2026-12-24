@@ -40,11 +40,8 @@ export default function Cash() {
             about <Money>{ngn(v.usdCash * fx)}</Money>
           </p>
           <div className="row-actions">
-            <button type="button" className="btn" onClick={() => open({ kind: 'fund' })}>
-              <Icon name="plus" size={15} /> Add
-            </button>
             <button type="button" className="btn" onClick={() => open({ kind: 'convert' })} disabled={v.usdCash <= 0}>
-              <Icon name="swap" size={15} /> To Naira
+              <Icon name="swap" size={15} /> Change to Naira
             </button>
           </div>
         </article>

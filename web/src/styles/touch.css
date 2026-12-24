@@ -1,0 +1,434 @@
+/* ==========================================================================
+   Phones and fingers, and the states every control and list can be in.
+   ui/touch.tsx holds the behaviour. Sizes follow Apple's guidance: at least 44 by 44 to tap.
+   ========================================================================== */
+
+html {
+  -webkit-tap-highlight-color: transparent; /* each control has its own pressed look, below */
+}
+.input {
+  -webkit-appearance: none; /* Safari rounds and pads search fields its own way */
+  appearance: none;
+}
+
+/* ---------------------------------------------------------------- pressed */
+
+/* What is under the finger answers at once; it lets go a little slower. */
+:is(.row, .cat-row, .news-item, .mail-line, .stack-hit, .holding-item summary, .figure, .research, .palette-item, .dd-opt) {
+  transition: background-color 220ms ease-out, transform var(--t-fast) var(--ease-out), border-color var(--t-fast);
+}
+:is(button.row, .cat-row, .holding-item summary, .mail-line, .dd-opt, .palette-item):active {
+  background-color: var(--fill-1);
+  transition-duration: 0ms;
+}
+:is(button.row, .cat-row):active {
+  box-shadow: 0 0 0 8px var(--fill-1); /* reaches past the text to the edge of the card */
+  border-radius: 1px;
+}
+:is(.link-btn, .tab-link, .nav-link, .news-item, button.figure):active {
+  opacity: 0.55;
+}
+.btn:active:not(:disabled) {
+  background-color: var(--fill-2);
+}
+.btn--primary:active:not(:disabled) {
+  background-color: color-mix(in oklab, var(--text) 78%, var(--bg));
+}
+.btn--danger:active:not(:disabled) {
+  background-color: light-dark(#97182a, #b0283a);
+}
+.icon-btn:active:not(:disabled) {
+  background-color: var(--fill-2);
+}
+.input:active,
+.dd:active {
+  border-color: var(--text-3);
+}
+.switch:active::after {
+  width: 28px; /* the knob leans into the press */
+}
+.switch.is-on:active::after {
+  transform: translateX(16px);
+}
+.switch::after {
+  transition: transform var(--t-med) var(--ease-slide), width var(--t-fast) var(--ease-out);
+}
+
+/* ---------------------------------------------------------------- busy and waiting */
+
+/* The spinner takes the colour of the text it replaces. */
+.btn[aria-busy='true']::after {
+  --ring: var(--text);
+  border-color: color-mix(in oklab, var(--ring) 30%, transparent);
+  border-top-color: var(--ring);
+}
+.btn--primary[aria-busy='true']::after {
+  --ring: var(--on-ink);
+}
+.btn--danger[aria-busy='true']::after {
+  --ring: #fff;
+}
+/* An old answer stays readable while the next one loads. Quick answers never dim. */
+.table-wrap {
+  transition: opacity var(--t-med);
+}
+.table-wrap[aria-busy='true'] {
+  opacity: 0.45;
+  transition-delay: 180ms;
+}
+.splash .spinner {
+  animation: spin 0.8s linear infinite, fade-in 200ms 400ms backwards; /* most checks are over before it shows */
+}
+.waiting-rows {
+  padding: 8px 24px;
+}
+.waiting-rows > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 64px;
+}
+.waiting-rows > div + div {
+  border-top: 1px solid var(--hairline);
+}
+.waiting-rows > div > span:first-child {
+  flex: 1;
+  display: grid;
+  gap: 8px;
+}
+.card:not(.card--flush) .waiting-rows,
+.pad > .waiting-rows {
+  padding: 0;
+}
+.waiting-app {
+  display: grid;
+  gap: 14px;
+}
+.waiting-block {
+  height: 260px;
+  margin-top: 18px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-window);
+  background: var(--surface);
+}
+
+/* ---------------------------------------------------------------- out of touch with the server */
+
+.connection {
+  position: fixed;
+  z-index: 19;
+  top: calc(var(--bar-h) + env(safe-area-inset-top) + 10px);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 9px 16px;
+  border-radius: var(--r-pill);
+  background: var(--raised);
+  border: 1px solid var(--hairline-strong);
+  box-shadow: var(--shadow-raised);
+  color: var(--warn);
+  font-size: var(--t-sm);
+  font-weight: 580;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -12px);
+  transition: opacity var(--t-med) var(--ease-out), transform var(--t-med) var(--ease-out);
+}
+.connection svg {
+  flex: none;
+}
+.connection.is-down {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* ---------------------------------------------------------------- pull to refresh */
+
+.pull {
+  position: fixed;
+  z-index: 18; /* comes out from under the bar */
+  top: calc(var(--bar-h) + env(safe-area-inset-top) - 44px);
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-left: -20px;
+  border: 1px solid var(--hairline);
+  border-radius: 50%;
+  background: var(--raised);
+  box-shadow: 0 6px 18px -8px rgb(0 0 0 / 0.4);
+  color: var(--text-3);
+  opacity: min(1, calc(var(--pull, 0) * 2));
+  transform: translateY(calc(var(--pull, 0) * 60px));
+  transition: transform var(--t-med) var(--ease-out), opacity var(--t-med);
+  pointer-events: none;
+}
+.pull.is-held {
+  transition: none;
+}
+.pull svg {
+  transform: rotate(calc(var(--pull, 0) * 200deg));
+}
+.pull.is-ready {
+  color: var(--text);
+}
+.pull.is-busy svg {
+  animation: spin 0.8s linear infinite;
+}
+
+/* ---------------------------------------------------------------- sort */
+
+.sort {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* ---------------------------------------------------------------- fingers instead of a mouse */
+
+@media (hover: none), (max-width: 720px) {
+  .icon-btn,
+  .icon-btn--sm,
+  .seg-item {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .dd-opt,
+  .check {
+    min-height: 44px;
+  }
+  /* Small on screen, 44 tall and wide under the finger. */
+  :where(.link-btn, .chip-btn, .avatar, .bar-trade, .btn--sm, .switch, .tab-link, .feeds a, .secret-input .icon-btn) {
+    position: relative;
+  }
+  :is(.link-btn, .chip-btn, .avatar, .bar-trade, .btn--sm, .switch, .tab-link, .feeds a, .secret-input .icon-btn)::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: 44px;
+    transform: translate(-50%, -50%);
+  }
+  .btn,
+  .icon-btn,
+  .tab,
+  .tab-link,
+  .seg-item,
+  .chip-btn,
+  .link-btn,
+  .stack-hit,
+  summary {
+    -webkit-touch-callout: none; /* holding a control isn't asking to select its text */
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: manipulation; /* no waiting to see whether a tap becomes a double tap */
+  }
+  .fallback > summary {
+    min-height: 44px;
+    align-content: center;
+  }
+  .ticker-badge {
+    font-size: 11px;
+    letter-spacing: 0;
+  }
+}
+.palette-cancel {
+  display: none;
+}
+@media (hover: none) {
+  .keys-only,
+  .palette-item kbd {
+    display: none;
+  }
+  .palette-cancel {
+    display: inline-flex;
+  }
+}
+
+/* ---------------------------------------------------------------- the edges of the screen */
+
+/* Opened from the Home Screen, iOS writes the time in white over the page. Light pages get a dark strip under it. */
+body::before {
+  content: '';
+  position: fixed;
+  z-index: 90;
+  inset: 0 0 auto;
+  height: env(safe-area-inset-top);
+  background: light-dark(#14181a, transparent);
+  pointer-events: none;
+}
+/* Sideways, the camera and the rounded corners take the sides. */
+.bar-in {
+  padding-left: max(var(--edge), env(safe-area-inset-left));
+  padding-right: max(var(--edge), env(safe-area-inset-right));
+}
+@media (min-width: 721px) {
+  .content {
+    padding-left: max(var(--edge), env(safe-area-inset-left));
+    padding-right: max(var(--edge), env(safe-area-inset-right));
+  }
+}
+
+@media (max-width: 720px) {
+  html {
+    overscroll-behavior-y: contain; /* the app has its own pull to refresh */
+  }
+  html:has(dialog[open]) {
+    overflow: hidden; /* the page behind a sheet stays put */
+  }
+
+  /* The bar says where you are; the tabs below take you home, so the logo gives up its place. */
+  .brand,
+  .live {
+    display: none; /* being in touch is the normal state; `.connection` speaks up when it isn't */
+  }
+  .bar-in {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-right: 10px;
+  }
+  .bar-page {
+    font-size: 22px;
+    font-weight: 660;
+    letter-spacing: -0.03em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .bar-tools .icon-btn {
+    width: 44px;
+  }
+  .bar-trade {
+    margin: 0 10px 0 4px;
+  }
+  .tab {
+    font-size: 11px;
+  }
+
+  /* What changed, then who and when under it */
+  .timeline .tl-meta {
+    grid-column: 2;
+    justify-self: start;
+    text-align: left;
+  }
+
+  /* A sheet */
+  .dialog,
+  .dialog--sm,
+  .dialog--lg {
+    bottom: var(--keyboard, 0px);
+    max-height: calc(92dvh - var(--keyboard, 0px));
+  }
+  .dialog-head {
+    position: relative;
+    padding-top: 26px;
+    touch-action: none; /* a swipe here moves the sheet, not the page */
+  }
+  .dialog-head::before {
+    content: '';
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    width: 36px;
+    height: 5px;
+    margin-left: -18px;
+    border-radius: 3px;
+    background: var(--hairline-strong);
+  }
+  .dialog-body {
+    overscroll-behavior: contain;
+  }
+  .dialog-foot {
+    padding: 12px 20px 16px;
+  }
+  .dialog-foot .btn {
+    height: 48px;
+    font-size: 16px;
+  }
+
+  /* Filters: as many to a line as fit, so the list starts higher */
+  .scope {
+    flex-wrap: nowrap;
+  }
+  .scope .money-account {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+  }
+  .scope .seg {
+    flex: 0 0 auto;
+    width: auto;
+  }
+  .txn-search {
+    flex: 1 1 100%;
+  }
+  .txn-tools > .dd {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+  }
+  .txn-tools > .seg {
+    flex: none;
+    width: auto;
+  }
+  .sort {
+    width: 100%;
+  }
+  .sort > .muted {
+    flex: none;
+  }
+  .sort > .seg {
+    flex: 1;
+    grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  }
+  .waiting-rows {
+    padding-inline: 16px;
+  }
+}
+
+/* The smallest iPhones */
+@media (max-width: 350px) {
+  .bar-page {
+    font-size: 18px;
+  }
+  .bar-in {
+    gap: 4px;
+  }
+  .bar-tools .icon-btn {
+    width: 40px;
+    min-width: 40px;
+  }
+  .page-head {
+    flex-wrap: wrap;
+  }
+  .tab-link {
+    font-size: 13px;
+  }
+  .txn-tools > .dd,
+  .txn-tools > .seg {
+    flex: 1 1 100%;
+  }
+}
+
+/* ---------------------------------------------------------------- closing a sheet with something typed in it */
+
+.dialog-ask {
+  animation: open-in 200ms var(--ease-out);
+}
+.dialog-ask > span {
+  flex: 1;
+  font-weight: 600;
+}
+@media (max-width: 720px) {
+  .dialog-ask {
+    flex-wrap: wrap;
+  }
+  .dialog-ask > span {
+    flex: 1 0 100%;
+  }
+}

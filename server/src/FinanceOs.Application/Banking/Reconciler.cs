@@ -89,7 +89,7 @@ public static class Reconciler
         if (Math.Abs(c.Difference) <= Tolerance)
             return new CheckDto("ok", $"{label} matches", $"Finance OS and your {c.Accounts} account{(c.Accounts == 1 ? "" : "s")} agree at {sym}{c.InAccounts:N2}.");
         return new CheckDto("fail", $"{label} is out by {sym}{Math.Abs(c.Difference):N2}",
-            $"Finance OS holds {sym}{c.InFinanceOs:N2}; your accounts hold {sym}{c.InAccounts:N2}. Sync to use the accounts' figure.");
+            $"Finance OS holds {sym}{c.InFinanceOs:N2}; your accounts hold {sym}{c.InAccounts:N2}. Use the accounts' figure if your accounts are right.");
     }
 
     private static AccountHealthDto Health(Account a, List<StatementImport> imports, List<BankTransaction> rows)

@@ -233,16 +233,18 @@
 }
 .cat-row {
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(60px, 1fr) auto;
+  grid-template-columns: minmax(0, 1.3fr) minmax(60px, 1fr) auto auto;
   align-items: center;
   gap: 16px;
   width: 100%;
   min-height: 50px;
   text-align: left;
 }
-.cat-row:hover .cat-name {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+@media (hover: hover) {
+  .cat-row:hover .cat-name {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 .cat-name {
   display: flex;
@@ -597,8 +599,10 @@ p.compare-foot {
   text-align: left;
   transition: border-color var(--t-fast);
 }
-.research:hover {
-  border-color: var(--text-3);
+@media (hover: hover) {
+  .research:hover {
+    border-color: var(--text-3);
+  }
 }
 .research > span,
 .research-id,
@@ -746,10 +750,12 @@ p.compare-foot {
   padding: 18px 0;
   color: var(--text);
 }
-.news-item:hover .news-title {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  text-decoration-thickness: 1px;
+@media (hover: hover) {
+  .news-item:hover .news-title {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
+  }
 }
 .news-meta {
   display: flex;
@@ -943,13 +949,15 @@ p.compare-foot {
 }
 @media (max-width: 520px) {
   .cat-row {
-    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px;
+    grid-template-columns: minmax(0, 1fr) auto auto;
   }
   .cat-row .meter {
     display: none;
   }
   .row--trend {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 12px;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
   }
   .row--trend .spark {
     display: none;

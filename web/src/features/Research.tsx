@@ -8,6 +8,7 @@ import { AreaChart, RangeBar, Sparkline } from '../ui/charts'
 import { Fresh, RefreshButton } from '../ui/Fresh'
 import Icon from '../ui/Icon'
 import { useGlide } from '../ui/motion'
+import { WaitingRows } from '../ui/Waiting'
 import { NewsList } from '../ui/News'
 
 /** Fewer closes than this draw a line that looks like a trend but isn't one. */
@@ -16,7 +17,7 @@ export const MIN_HISTORY = 5
 /** Levels were set for another price: more than a quarter beyond either end of the range. */
 export const levelsAreOld = (w: WatchItem) => w.resistance > w.support && (w.price > w.resistance * 1.25 || w.price < w.support * 0.75)
 
-/** Markets: what the exchanges did, the news that touches your names, and your research cards. */
+/** Markets: what the exchanges did, the news that touches your names, and your watchlist. */
 export default function Markets({ section }: { section: MarketSection }) {
   const { open } = useApp()
   return (
@@ -47,7 +48,7 @@ export default function Markets({ section }: { section: MarketSection }) {
         />
         {section === 'watchlist' && (
           <button type="button" className="btn btn--primary" onClick={() => open({ kind: 'watch' })}>
-            <Icon name="plus" size={16} stroke={2} /> New card
+            <Icon name="plus" size={16} stroke={2} /> Add to watchlist
           </button>
         )}
       </div>
@@ -161,7 +162,7 @@ function News() {
         <Fresh feed="news" />
       </div>
       {!items ? (
-        <div className="pad">{market.failed ? <p className="muted">Couldn’t load the news. It’s retried when you come back to this tab.</p> : <Spinner label="Loading the news" />}</div>
+        <div className="pad">{market.failed ? <p className="muted">Couldn’t load the news. It’s retried when you come back to this tab.</p> : <WaitingRows label="Loading the news" />}</div>
       ) : list.length === 0 ? (
         <Empty
           icon="news"
@@ -196,7 +197,7 @@ function Watchlist() {
           body="Add a name with your support, resistance and plan. Its price then updates by itself."
           action={
             <button type="button" className="btn btn--primary" onClick={() => open({ kind: 'watch' })}>
-              Add your first card
+              Add your first share
             </button>
           }
         />
@@ -236,8 +237,8 @@ function Watchlist() {
                 <span className="research-range">
                   <RangeBar support={w.support} resistance={w.resistance} price={w.price} pct={w.rangePct} />
                   <span className="range-labels num">
-                    <span>{show(w.support)}</span>
-                    <span>{show(w.resistance)}</span>
+                    <span>Support {show(w.support)}</span>
+                    <span>Resistance {show(w.resistance)}</span>
                   </span>
                 </span>
               )

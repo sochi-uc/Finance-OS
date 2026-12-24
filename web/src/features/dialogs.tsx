@@ -3,6 +3,8 @@ import { api } from '../api/client'
 import type { BudgetCategory, BudgetLine, Holding, Market, Side, WatchItem } from '../api/types'
 import { money, ngn, parseAmount, price, qty, typed, usd } from '../lib/format'
 import { useApp, useSubmit, type DialogSpec } from '../state/actions'
+import type { Go } from '../state/prefs'
+import { BANKING_EVENT } from '../state/usePortfolio'
 import { sessionLabel } from '../state/dayMove'
 import { Delta, Field, Money, Segmented } from '../ui/Bits'
 import { RangeBar, Sparkline } from '../ui/charts'
@@ -10,16 +12,28 @@ import Dialog, { FormDialog } from '../ui/Dialog'
 import Icon from '../ui/Icon'
 import { AmountInput, TickerInput, type Pick } from '../ui/inputs'
 import Select from '../ui/Select'
+import AddMenu from './AddMenu'
+import { PositionFacts } from './Investments'
 import { MIN_HISTORY, levelsAreOld } from './Research'
+import { AccountDialog, ImportDialog } from './money/dialogs'
 
 const isNum = (s: string) => Number.isFinite(parseAmount(s))
 const n = (s: string) => parseAmount(s)
 const opt = (s: string) => (s.trim() === '' ? undefined : parseAmount(s))
 
 /** Renders whichever dialog is open. */
-export function DialogHost({ spec, onClose }: { spec: DialogSpec; onClose: () => void }) {
+export function DialogHost({ spec, go, onClose }: { spec: DialogSpec; go: Go; onClose: () => void }) {
   const p = { onClose }
+  const banked = () => window.dispatchEvent(new Event(BANKING_EVENT))
   switch (spec.kind) {
+    case 'add':
+      return <AddMenu {...p} go={go} />
+    case 'import':
+      return <ImportDialog {...p} accounts={spec.accounts} onDone={banked} />
+    case 'account':
+      return <AccountDialog {...p} onDone={banked} />
+    case 'position':
+      return <PositionDialog {...p} holding={spec.holding} />
     case 'trade':
       return <TradeDialog {...p} side={spec.side} holding={spec.holding} ticker={spec.ticker} />
     case 'holding':
@@ -48,6 +62,63 @@ export function DialogHost({ spec, onClose }: { spec: DialogSpec; onClose: () =>
 }
 
 type P = { onClose: () => void }
+
+// ------------------------------------------------------------------ one position
+
+function PositionDialog({ onClose, holding }: P & { holding: Holding }) {
+  const { data, market, open } = useApp()
+  const h = data.holdings.find((x) => x.ticker === holding.ticker) ?? holding // stays current while it is open
+  const quote = market.quote(h.ticker, h.market)
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={h.ticker}
+      subtitle={h.name}
+      footer={
+        <>
+          <button type="button" className="btn btn--ghost" onClick={() => open({ kind: 'holding', holding: h })}>
+            <Icon name="pencil" size={15} /> Edit
+          </button>
+          <span className="spacer" />
+          <button type="button" className="btn" onClick={() => open({ kind: 'trade', side: 'sell', holding: h })}>
+            Sell
+          </button>
+          <button type="button" className="btn btn--primary" onClick={() => open({ kind: 'trade', side: 'buy', holding: h })}>
+            Buy more
+          </button>
+        </>
+      }
+    >
+      <div className="dossier">
+        <div className="dossier-top">
+          <div>
+            <div className="label">Worth now</div>
+            <Money className="dossier-price">{money(h.marketValue, h.currency)}</Money>
+            <div className="row-actions">
+              {quote ? (
+                <>
+                  <Delta value={quote.changePct} size="sm" />
+                  <span className="muted small">{sessionLabel(quote.asOf)}</span>
+                </>
+              ) : (
+                <span className="muted small">At the price you typed</span>
+              )}
+            </div>
+          </div>
+          {quote && quote.history.length >= MIN_HISTORY && <Sparkline series={quote.history} width={220} height={64} />}
+        </div>
+        <PositionFacts h={h} />
+        {h.strategy && (
+          <section>
+            <h3 className="label">Why you own it</h3>
+            <p>{h.strategy}</p>
+          </section>
+        )}
+      </div>
+    </Dialog>
+  )
+}
 
 // ------------------------------------------------------------------ trade
 
@@ -462,9 +533,9 @@ function BalancesDialog({ onClose }: P) {
     <FormDialog
       open
       onClose={onClose}
-      title="Set balances"
-      subtitle="Reconcile with your bank. Recorded as an adjustment in the ledger."
-      submitLabel="Save balances"
+      title="Cash and debts"
+      subtitle="The cash you keep for investing, and what you owe."
+      submitLabel="Save"
       busy={busy}
       canSubmit={isNum(ngnCash) && isNum(usdCash) && isNum(liab)}
       initialFocus={first}
@@ -472,7 +543,7 @@ function BalancesDialog({ onClose }: P) {
         submit(async () => {
           const ok = await run(() => api.balances({ ngnCash: n(ngnCash), usdCash: n(usdCash), liabilities: n(liab) }), { rethrowValidation: true })
           if (ok) {
-            toast('Balances saved')
+            toast('Cash and debts saved')
             onClose()
           }
           return ok
@@ -608,7 +679,7 @@ function WatchDialog({ onClose, item }: P & { item?: WatchItem }) {
     <FormDialog
       open
       onClose={onClose}
-      title={item ? `Edit ${item.ticker}` : 'New research card'}
+      title={item ? `Edit ${item.ticker}` : 'Add to your watchlist'}
       submitLabel="Save"
       size="lg"
       busy={busy}
@@ -704,11 +775,11 @@ function DossierDialog({ onClose, item }: P & { item: WatchItem }) {
               open({
                 kind: 'confirm',
                 title: `Remove ${item.ticker}?`,
-                body: 'The research card and its notes will be deleted.',
+                body: 'It leaves your watchlist, and your levels and notes for it are deleted.',
                 confirm: 'Remove',
                 onConfirm: async () => {
                   const ok = await run(() => api.removeWatch(item.ticker))
-                  if (ok) toast('Card removed')
+                  if (ok) toast(`${item.ticker} removed from your watchlist`)
                   return ok
                 },
               })
@@ -721,7 +792,7 @@ function DossierDialog({ onClose, item }: P & { item: WatchItem }) {
             <Icon name="pencil" size={15} /> Edit
           </button>
           <button type="button" className="btn btn--primary" onClick={() => open({ kind: 'trade', side: 'buy', holding: data.holdings.find((h) => h.ticker === item.ticker), ticker: item.ticker })}>
-            Trade
+            Buy
           </button>
         </>
       }
@@ -749,7 +820,7 @@ function DossierDialog({ onClose, item }: P & { item: WatchItem }) {
           <p className="level-note">
             <Icon name="alert" size={16} />
             <span>
-              Support {show(item.support)} and resistance {show(item.resistance)} were set for a very different price. Edit the card to set new levels.
+              Support {show(item.support)} and resistance {show(item.resistance)} were set for a very different price. Choose Edit to set new ones.
             </span>
           </p>
         )}

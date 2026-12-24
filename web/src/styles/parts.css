@@ -114,8 +114,10 @@
   white-space: nowrap;
   transition: background-color var(--t-fast), border-color var(--t-fast), transform var(--t-fast) var(--ease-out);
 }
-.btn:hover:not(:disabled) {
-  background: var(--fill-1);
+@media (hover: hover) {
+  .btn:hover:not(:disabled) {
+    background: var(--fill-1);
+  }
 }
 .btn:active:not(:disabled) {
   transform: scale(0.97);
@@ -128,17 +130,21 @@
   border-color: var(--text);
   color: var(--on-ink);
 }
-.btn--primary:hover:not(:disabled) {
-  background: color-mix(in oklab, var(--text) 86%, var(--bg));
-  border-color: transparent;
+@media (hover: hover) {
+  .btn--primary:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--text) 86%, var(--bg));
+    border-color: transparent;
+  }
 }
 .btn--danger {
   background: light-dark(#c8253a, #d63a4e);
   border-color: transparent;
   color: #fff;
 }
-.btn--danger:hover:not(:disabled) {
-  background: light-dark(#ab1c2f, #c22f43);
+@media (hover: hover) {
+  .btn--danger:hover:not(:disabled) {
+    background: light-dark(#ab1c2f, #c22f43);
+  }
 }
 .btn--ghost {
   border-color: transparent;
@@ -190,9 +196,11 @@
   color: var(--text-2);
   transition: background-color var(--t-fast), color var(--t-fast);
 }
-.icon-btn:hover {
-  background: var(--fill-1);
-  color: var(--text);
+@media (hover: hover) {
+  .icon-btn:hover {
+    background: var(--fill-1);
+    color: var(--text);
+  }
 }
 .icon-btn[aria-pressed='true'] {
   color: var(--accent);
@@ -209,10 +217,12 @@
   font-size: 14px;
   font-weight: 580;
 }
-.link-btn:hover {
-  color: var(--text);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+@media (hover: hover) {
+  .link-btn:hover {
+    color: var(--text);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 .chip-btn {
   height: 28px;
@@ -223,9 +233,11 @@
   font-size: var(--t-sm);
   font-weight: 580;
 }
-.chip-btn:hover {
-  background: var(--fill-2);
-  color: var(--text);
+@media (hover: hover) {
+  .chip-btn:hover {
+    background: var(--fill-2);
+    color: var(--text);
+  }
 }
 
 /* ---------------------------------------------------------------- pick one of a few */
@@ -261,8 +273,10 @@
   font-weight: 560;
   white-space: nowrap;
 }
-.seg-item:hover {
-  color: var(--text);
+@media (hover: hover) {
+  .seg-item:hover {
+    color: var(--text);
+  }
 }
 .seg-item[aria-checked='true'] {
   color: var(--text);
@@ -346,9 +360,11 @@
 .input::placeholder {
   color: var(--text-3);
 }
-.input:hover,
-.dd:hover {
-  border-color: var(--text-3);
+@media (hover: hover) {
+  .input:hover,
+  .dd:hover {
+    border-color: var(--text-3);
+  }
 }
 .input:focus,
 .dd:focus-visible,
@@ -605,8 +621,26 @@
   flex: 1;
 }
 .palette-group {
-  font-size: var(--t-xs);
+  padding: 12px 12px 6px;
+  font-size: var(--t-sm);
+  font-weight: 600;
   color: var(--text-3);
+}
+/* What the + offers */
+.add-rows {
+  margin: -8px 0;
+}
+.add-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--fill-1);
+}
+.row:disabled {
+  opacity: 0.45;
 }
 .toasts {
   position: fixed;
@@ -640,8 +674,10 @@
   border-radius: 50%;
   opacity: 0.7;
 }
-.toast-x:hover {
-  opacity: 1;
+@media (hover: hover) {
+  .toast-x:hover {
+    opacity: 1;
+  }
 }
 
 /* ---------------------------------------------------------------- lists */
@@ -660,14 +696,26 @@
 .rows > .row:last-child {
   border-bottom: 0;
 }
-button.row:hover .row-main .row-title {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+@media (hover: hover) {
+  button.row:hover .row-main .row-title {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 .row--trend {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto minmax(116px, auto);
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(116px, auto) auto;
   gap: 14px;
+}
+/* Says there is more behind a row, or behind a figure. */
+.go-mark {
+  flex: none;
+  color: var(--text-3);
+}
+.label > .go-mark {
+  display: inline-block;
+  vertical-align: -2px;
+  margin-left: 2px;
 }
 .row--trend > .row-end {
   grid-column: 4;
@@ -935,8 +983,10 @@ button.row:hover .row-main .row-title {
 .table tbody tr:last-child > * {
   border-bottom: 0;
 }
-.table tbody tr:hover {
-  background: var(--fill-1);
+@media (hover: hover) {
+  .table tbody tr:hover {
+    background: var(--fill-1);
+  }
 }
 .table .r {
   text-align: right;

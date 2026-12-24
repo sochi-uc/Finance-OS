@@ -5,11 +5,12 @@ import { hideIn, isHidden, last4 } from '../lib/privacy'
 import { useApp } from '../state/actions'
 import type { Go, MoneySection } from '../state/prefs'
 import { useMoney, windowStart, type Range } from '../state/useMoney'
-import { Card, Empty, Figure, Figures, Money as Amount, Segmented, Spinner, Tabs } from '../ui/Bits'
+import { Card, Empty, Figure, Figures, Money as Amount, Segmented, Tabs } from '../ui/Bits'
 import { FlowBars, Meter, OwnAreaChart } from '../ui/charts'
 import Icon from '../ui/Icon'
 import { Linger, seen } from '../ui/motion'
 import Select from '../ui/Select'
+import { WaitingRows } from '../ui/Waiting'
 import Budget from './Budget'
 import Cash from './Cash'
 import { AccountDialog, ImportDialog } from './money/dialogs'
@@ -66,9 +67,9 @@ export default function Money({ section: tab, account, go }: { section: MoneySec
           <Empty icon="alert" title="Couldn't load your accounts" body={error} action={<button type="button" className="btn btn--primary" onClick={() => void reload()}>Try again</button>} />
         </Card>
       ) : (
-        <div className="pad">
-          <Spinner label="Loading your accounts" />
-        </div>
+        <Card className="card--flush">
+          <WaitingRows label="Loading your accounts" />
+        </Card>
       )
     }
     if (!hasData) {
@@ -111,11 +112,7 @@ export default function Money({ section: tab, account, go }: { section: MoneySec
   }
 
   const action =
-    tab === 'cash' ? (
-      <button type="button" className="btn btn--primary" onClick={() => open({ kind: 'balances' })}>
-        <Icon name="pencil" size={15} /> Set balances
-      </button>
-    ) : tab === 'budget' ? (
+    tab === 'budget' ? (
       <button type="button" className="btn btn--primary" onClick={() => open({ kind: 'budget' })}>
         <Icon name="plus" size={16} stroke={2} /> Add line
       </button>
@@ -127,7 +124,7 @@ export default function Money({ section: tab, account, go }: { section: MoneySec
 
   const span =
     statements && ready.cashflow.dataFrom && ready.cashflow.dataTo
-      ? `${scoped.length === 1 ? scoped[0]!.name : `${scoped.length} accounts`} · statements from ${monthYear(ready.cashflow.dataFrom)} to ${monthYear(ready.cashflow.dataTo)}`
+      ? `Statements from ${monthYear(ready.cashflow.dataFrom)} to ${monthYear(ready.cashflow.dataTo)}`
       : 'What you hold, what you planned and where it went'
 
   return (
@@ -203,9 +200,17 @@ export default function Money({ section: tab, account, go }: { section: MoneySec
             )}
           </Figures>
           <section className="pocket" aria-labelledby="pocket-title">
-            <h2 className="section-title" id="pocket-title">
-              Naira and dollars
-            </h2>
+            <header className="section-head">
+              <div>
+                <h2 className="section-title" id="pocket-title">
+                  Cash to invest
+                </h2>
+                <p className="muted">What you’ve set aside for buying shares</p>
+              </div>
+              <button type="button" className="btn" onClick={() => open({ kind: 'balances' })} aria-label="Edit cash and debts">
+                <Icon name="pencil" size={15} /> Edit
+              </button>
+            </header>
             <Cash />
           </section>
         </>
@@ -313,6 +318,7 @@ function Overview({ flow, onShow }: { flow: Cashflow; onShow: (f: TransactionFil
                       <span className="muted small">{share(c.sharePct)}</span>
                     )}
                   </span>
+                  <Icon name="right" size={16} className="go-mark" />
                 </button>
               </li>
             ))}
@@ -422,6 +428,7 @@ function People({ list, format, tone, onShow }: { list: Cashflow['topPayees']; f
             </span>
             <Meter value={p.amount} max={max} tone={tone} />
             <Amount className="cat-amount">{format(p.amount)}</Amount>
+            <Icon name="right" size={16} className="go-mark" />
           </button>
         </li>
       ))}

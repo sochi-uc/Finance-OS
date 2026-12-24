@@ -4,23 +4,22 @@ import type { LedgerKind } from '../api/types'
 import { ago, dayTime, money, qty } from '../lib/format'
 import { hideIn } from '../lib/privacy'
 import { useApp } from '../state/actions'
-import { Card, Empty, Money, Segmented } from '../ui/Bits'
+import type { JournalSection } from '../state/prefs'
+import { Card, Empty, Money, Tabs } from '../ui/Bits'
 import Icon from '../ui/Icon'
 import { Rows } from '../ui/Rows'
 
 const KIND: Record<LedgerKind, { label: string; tone: string }> = {
   buy: { label: 'Buy', tone: 'gain' },
   sell: { label: 'Sell', tone: 'loss' },
-  'fund-usd': { label: 'Fund $', tone: 'accent' },
-  'convert-usd': { label: 'To ₦', tone: 'accent' },
-  adjustment: { label: 'Adjust', tone: 'flat' },
+  'fund-usd': { label: 'Bought $', tone: 'accent' },
+  'convert-usd': { label: 'Sold $', tone: 'accent' },
+  adjustment: { label: 'Set by hand', tone: 'flat' },
 }
 
-type Tab = 'notes' | 'ledger' | 'activity'
-
-export default function Journal() {
+/** Journal: what you were thinking, every trade, and what changed in the app. */
+export default function Journal({ section: tab }: { section: JournalSection }) {
   const { data, run, toast, open } = useApp()
-  const [tab, setTab] = useState<Tab>('notes')
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -39,18 +38,18 @@ export default function Journal() {
       <header className="page-head">
         <div>
           <h1 className="page-title">Journal</h1>
-          <p className="page-sub">Your reasoning, every transaction, and who did what</p>
+          <p className="page-sub">Your notes, your trades and everything that changed</p>
         </div>
       </header>
 
-      <Segmented
-        label="Section"
+      <Tabs<JournalSection>
+        label="Journal"
         value={tab}
-        onChange={setTab}
+        href={(s) => `#/journal/${s}`}
         options={[
           { value: 'notes', label: 'Notes' },
-          { value: 'ledger', label: 'Ledger' },
-          { value: 'activity', label: 'Activity' },
+          { value: 'trades', label: 'Trades' },
+          { value: 'changes', label: 'Changes' },
         ]}
       />
 
@@ -61,7 +60,7 @@ export default function Journal() {
               <textarea
                 className="input textarea"
                 rows={3}
-                placeholder="What are you thinking? Thesis changes, lessons, plans…"
+                placeholder="What are you thinking, and why?"
                 value={text}
                 maxLength={4000}
                 onChange={(e) => setText(e.target.value)}
@@ -71,7 +70,7 @@ export default function Journal() {
                 aria-label="New note"
               />
               <div className="composer-foot">
-                <span className="muted small">⌘/Ctrl + Enter to save</span>
+                <span className="muted small keys-only">⌘/Ctrl + Enter to save</span>
                 <button type="button" className="btn btn--primary btn--sm" aria-busy={busy} disabled={!text.trim()} onClick={add}>
                   Save note
                 </button>
@@ -114,14 +113,14 @@ export default function Journal() {
         </>
       )}
 
-      {tab === 'ledger' && (
+      {tab === 'trades' && (
         <Card className="card--flush">
           {data.ledger.length === 0 ? (
-            <Empty icon="journal" title="No transactions" body="Trades, funding and adjustments appear here." />
+            <Empty icon="journal" title="No trades yet" body="Shares and dollars you buy or sell are listed here." />
           ) : (
             <div className="table-wrap">
               <table className="table">
-                <caption className="sr-only">Ledger</caption>
+                <caption className="sr-only">Trades</caption>
                 <thead>
                   <tr>
                     <th scope="col">When</th>
@@ -159,7 +158,7 @@ export default function Journal() {
         </Card>
       )}
 
-      {tab === 'activity' && (
+      {tab === 'changes' && (
         <Card>
           <Rows className="timeline">
             {data.activity.map((a) => (

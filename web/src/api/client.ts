@@ -47,7 +47,7 @@ function messageFor(status: number, p: ProblemDetails | null): string {
   const first = p?.errors && Object.values(p.errors).flat()[0]
   if (first) return first
   if (p?.detail) return p.detail
-  if (status === 0) return 'You appear to be offline.'
+  if (status === 0) return 'Couldn’t reach Finance OS. Check your connection.'
   if (status === 429) return 'Too many tries. Give it a minute.'
   if (status === 403) return 'Not allowed.'
   return p?.title ?? `Request failed (${status}).`
@@ -79,7 +79,16 @@ export async function request<T>(path: string, init: { method?: string; body?: u
 
   if (res.status === 401 && !path.startsWith('/auth/login')) onUnauthorized()
   if (res.status === 204) return undefined as T
-  const data = res.headers.get('Content-Type')?.includes('json') ? await res.json().catch(() => null) : null
+  let data: unknown = null
+  if (res.headers.get('Content-Type')?.includes('json')) {
+    try {
+      data = await res.json()
+    } catch (err) {
+      if ((err as Error).name === 'AbortError') throw err
+      // The connection dropped halfway through the answer. That is a failure, not an empty answer.
+      if (res.ok) throw new ApiError(0, null)
+    }
+  }
   if (!res.ok) throw new ApiError(res.status, data as ProblemDetails | null)
   return data as T
 }

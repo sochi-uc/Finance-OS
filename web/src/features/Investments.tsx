@@ -96,17 +96,22 @@ export default function Investments() {
             { value: 'US', label: 'Dollar · US' },
           ]}
         />
-        <Segmented
-          label="Sort"
-          value={sort}
-          onChange={setSort}
-          options={[
-            { value: 'value', label: 'Value' },
-            { value: 'day', label: 'Day' },
-            { value: 'pnl', label: 'Return' },
-            { value: 'name', label: 'A–Z' },
-          ]}
-        />
+        <div className="sort">
+          <span className="muted small" aria-hidden="true">
+            Sort by
+          </span>
+          <Segmented
+            label="Sort"
+            value={sort}
+            onChange={setSort}
+            options={[
+              { value: 'value', label: 'Value' },
+              { value: 'day', label: 'Day' },
+              { value: 'pnl', label: 'Return' },
+              { value: 'name', label: 'A–Z' },
+            ]}
+          />
+        </div>
       </div>
 
       {rows.length === 0 ? (
@@ -263,16 +268,36 @@ function DayCell({ h }: { h: Holding }) {
   )
 }
 
-/** Phones: value and the day's move on one line, everything else a tap away. Nothing scrolls sideways. */
-function HoldingList({ rows, remove }: { rows: Holding[]; remove: (h: Holding) => void }) {
-  const { open } = useApp()
-  const list = useGlide<HTMLDivElement>()
+/** What one position is made of. */
+export function PositionFacts({ h, name }: { h: Holding; name?: boolean }) {
   const fact = (label: string, value: ReactNode) => (
     <div>
       <dt>{label}</dt>
       <dd className="num">{value}</dd>
     </div>
   )
+  return (
+    <dl className="facts">
+      {name && fact('Name', h.name)}
+      {!name && fact('You hold', <><Money>{qty(h.units)}</Money> at {price(h.price, h.currency)}</>)}
+      {fact('Average cost', money(h.avgCost, h.currency, true))}
+      {fact(
+        'Return',
+        <span className="fact-pair">
+          <Money className={`tone-${tone(h.pnl)}`}>{signed(h.pnl, (x) => money(x, h.currency))}</Money>
+          <Delta value={h.pnlPct} size="sm" own />
+        </span>,
+      )}
+      {h.currency === 'USD' && fact('In naira', <Money>{ngn(h.valueNgn)}</Money>)}
+      {fact('Share of portfolio', share(h.weightPct, 1))}
+    </dl>
+  )
+}
+
+/** Phones: value and the day's move on one line, everything else a tap away. Nothing scrolls sideways. */
+function HoldingList({ rows, remove }: { rows: Holding[]; remove: (h: Holding) => void }) {
+  const { open } = useApp()
+  const list = useGlide<HTMLDivElement>()
   return (
     <div ref={list} className="holdings-list">
       {rows.map((h) => (
@@ -289,21 +314,10 @@ function HoldingList({ rows, remove }: { rows: Holding[]; remove: (h: Holding) =
               <Money className="row-title">{money(h.marketValue, h.currency)}</Money>
               <DayCell h={h} />
             </span>
+            <Icon name="right" size={16} className="go-mark" />
           </summary>
           <div className="holding-body">
-            <dl className="facts">
-              {fact('Name', h.name)}
-              {fact('Average cost', money(h.avgCost, h.currency, true))}
-              {fact(
-                'Return',
-                <span className="fact-pair">
-                  <Money className={`tone-${tone(h.pnl)}`}>{signed(h.pnl, (x) => money(x, h.currency))}</Money>
-                  <Delta value={h.pnlPct} size="sm" own />
-                </span>,
-              )}
-              {h.currency === 'USD' && fact('In naira', <Money>{ngn(h.valueNgn)}</Money>)}
-              {fact('Share of portfolio', share(h.weightPct, 1))}
-            </dl>
+            <PositionFacts h={h} name />
             <div className="holding-actions">
               <button type="button" className="btn btn--primary" onClick={() => open({ kind: 'trade', side: 'buy', holding: h })}>
                 Buy
