@@ -60,6 +60,8 @@ public sealed class BankingDomainTests
     [InlineData("NFT SAMPLE REG/ACME BANK INTERIM DIV 2", 120.50, SpendCategory.Dividends)]
     [InlineData("TNF-SOME RESOURCES LIMITED/School Upkeep", 25000, SpendCategory.Transfer)]
     [InlineData("REVERSAL OF FAILED TRANSFER", 5000, SpendCategory.Refund)]
+    [InlineData("REV/MOB/UTO/JANE ROE/food", 1010.75, SpendCategory.Refund)]
+    [InlineData("TNF-PREV/MOB LTD", 1010.75, SpendCategory.Transfer)]
     [InlineData("INDIVIDUAL SAVINGS ACCOUNT", 10, SpendCategory.Transfer)] // "DIV" inside a word is not a dividend
     public void Narrations_are_categorised(string narration, double amount, SpendCategory expected) =>
         Assert.Equal(expected, Cat(narration, (decimal)amount));
