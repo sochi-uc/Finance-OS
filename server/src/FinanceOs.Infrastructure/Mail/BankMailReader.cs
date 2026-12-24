@@ -63,10 +63,13 @@ internal sealed partial class BankMailReader : IBankMailReader
     private static ParsedAlert? Uba(Dictionary<string, string> v)
     {
         if (!v.TryGetValue("Transaction Type", out var type) || !v.TryGetValue("Date and Time", out var when)) return null;
-        var credit = type.StartsWith("CREDIT", StringComparison.OrdinalIgnoreCase);
-        if (!credit && !type.StartsWith("DEBIT", StringComparison.OrdinalIgnoreCase)) return null;
         var remarks = v.GetValueOrDefault("Transaction Remarks", string.Empty);
         var raw = v.GetValueOrDefault("Transaction Narration", string.Empty);
+        // A reversal undoes whatever it names. Only an undone transfer out is known to be money back; any other kind
+        // could go either way, so it is left for the statement to settle.
+        var credit = type.StartsWith("CREDIT", StringComparison.OrdinalIgnoreCase)
+                     || (type.StartsWith("REVERSAL", StringComparison.OrdinalIgnoreCase) && raw.StartsWith("REV/MOB/", StringComparison.OrdinalIgnoreCase));
+        if (!credit && !type.StartsWith("DEBIT", StringComparison.OrdinalIgnoreCase)) return null;
         if (remarks.Any(char.IsLetter) && !raw.Contains(remarks, StringComparison.OrdinalIgnoreCase)) raw = $"{raw}/{remarks}";
         var narration = Narration.Clean(raw);
         var on = Date(when, "dd-MMM-yyyy HH:mm", "dd-MMM-yyyy HH:mm:ss", "dd-MMM-yyyy");

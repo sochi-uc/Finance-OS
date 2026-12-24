@@ -79,6 +79,18 @@ public sealed class MailParsingTests
     }
 
     [Fact]
+    public void A_uba_reversal_is_money_back_only_when_it_undoes_a_transfer_out()
+    {
+        ParsedAlert? Read(string narration) =>
+            Reader.ReadAlert(Mail(Emails.UbaFrom, "", "", Emails.Uba("REVERSAL", "1,010.75", narration, "23-Dec-2026 14:05", "9,000.00")), MailBank.Uba);
+        var a = Read("REV/MOB/UTO/JANE ROE/lunch/12345678901")!;
+        Assert.Equal((1010.75m, 9000m, new DateOnly(2026, 12, 23)), (a.Amount, a.Balance!.Value, a.PostedOn));
+        Assert.Equal("JANE ROE", a.Counterparty, ignoreCase: true);
+        Assert.Null(Read("REV/TNF-SOMEONE ELSE/gift")); // undoing money that came in would be money out
+        Assert.Null(Read("JANE ROE"));
+    }
+
+    [Fact]
     public void A_narration_cannot_pose_as_another_field()
     {
         // Whoever sends the money writes the narration, so it is hostile input.
