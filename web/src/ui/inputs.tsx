@@ -286,7 +286,7 @@ export function TickerInput({ value, onChange, onPick, readOnly, ref }: {
           }
         }}
       />
-      <div ref={list} id={`${id}-list`} popover="manual" role="listbox" aria-label="Matching names" className="dd-list glass ticker-list">
+      <div ref={list} id={`${id}-list`} popover="manual" role="listbox" aria-label="Matching names" className="dd-list ticker-list">
         {options.map((o, i) => {
           const now = o.market === 'NGX' ? live.get(o.ticker) : undefined
           return (

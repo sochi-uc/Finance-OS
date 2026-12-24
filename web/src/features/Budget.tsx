@@ -63,12 +63,12 @@ export default function Budget() {
                 <span className="label">Income</span>
                 <Money className="stat-big">{ngn(s.income)}</Money>
               </div>
-              <div className="stack" role="img" aria-label="Where income goes">
+              <div className="split" role="img" aria-label="Where income goes">
                 {outflows.map((c) => {
                   const v = s[c]
                   return v > 0 ? <span key={c} style={{ flexGrow: v, background: COLOR[c] }} title={`${c}: ${ngn(v)}`} /> : null
                 })}
-                {s.unallocated > 0 && <span className="stack-free" style={{ flexGrow: s.unallocated }} title={`Unallocated: ${ngn(s.unallocated)}`} />}
+                {s.unallocated > 0 && <span className="split-free" style={{ flexGrow: s.unallocated }} title={`Unallocated: ${ngn(s.unallocated)}`} />}
               </div>
               <ul className="legend legend--inline">
                 {outflows.map((c) => (

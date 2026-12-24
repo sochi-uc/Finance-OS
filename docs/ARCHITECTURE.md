@@ -136,10 +136,14 @@ flowchart LR
 web/src
 ├── api/          client.ts (fetch + CSRF header + ProblemDetails) · types.ts (mirrors Contracts.cs)
 ├── state/        usePortfolio (server-authoritative + SSE) · useMoney · useMarket · useMail · actions (dialog bus, form errors) · prefs (theme, privacy, routing, hotkeys)
-├── features/     Overview · Investments · Cash · Money (+ money/: Accounts, Transactions, Reconcile, dialogs, labels) · Budget · Research · Journal · Settings (+ settings/: BankEmail, MarketSettings, Security, Data) · dialogs · CommandPalette · Workspace · AuthScreen
-├── ui/           BankCard · News · inputs (AmountInput, TickerInput, SecretInput, FileDrop, Switch) · Icon/BrandMark · Dialog/FormDialog (native <dialog>) · Select (glass listbox) · charts (Area, Donut, Sparkline, Range, FlowBars, Meter) · Toasts · Bits
-└── styles/       tokens (light-dark()) · base · app · accounts-markets · forms-settings
+├── features/     Overview · Investments · Cash · Money (+ money/: Wallet, Transactions, Reconcile, dialogs, labels) · Budget · Research · Journal · Settings (+ settings/: BankEmail, MarketSettings, Security, Data) · dialogs · CommandPalette · Workspace · AuthScreen
+├── ui/           BankCard · News · inputs (AmountInput, TickerInput, SecretInput, FileDrop, Switch) · Icon/BrandMark · Dialog/FormDialog (native <dialog>) · Select (listbox) · charts (Area, Donut, Sparkline, Range, FlowBars, Meter) · Toasts · Bits
+└── styles/       tokens (light-dark()) · base · parts (buttons, cards, rows) · shell (bars, page layout) · wallet · pages · forms-settings
 ```
+
+- **Look:** the bank cards are the only loud colour. Everything else is ink on a quiet surface, blue only for links, focus and charts. One typeface, Bricolage Grotesque (OFL, served by the app itself), chosen because it has a real ₦.
+- **Navigation:** a top bar on wide screens and a tab bar on phones. Sections inside a page are links (`#/money/activity/<account>`), so the back button and bookmarks work.
+- **The wallet** (`money/Wallet.tsx`, `styles/wallet.css`): cards lie in a stack of constant height and only transforms move, so opening one never shifts the page and can be interrupted halfway. Arrow keys walk through the cards.
 
 ## Upgrade path
 

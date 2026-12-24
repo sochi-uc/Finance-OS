@@ -5,18 +5,6 @@
 
 /* ---------------------------------------------------------------- inputs */
 
-.input {
-  height: 44px;
-}
-.input--xl {
-  height: 60px;
-}
-.textarea {
-  height: auto;
-}
-.dd {
-  min-height: 44px;
-}
 .amount-input,
 .secret-input {
   position: relative;
@@ -41,7 +29,7 @@
   padding: 0 32px 0 12px;
 }
 .amount-input:has(.input--xl) > span {
-  font-family: var(--font-display);
+  font-family: var(--font);
   font-size: 26px;
 }
 .amount-input.has-sign .input--xl {
@@ -60,9 +48,6 @@
 }
 .secret-input .icon-btn[aria-pressed='true'] {
   color: var(--accent);
-}
-.price-row {
-  grid-template-columns: minmax(80px, auto) 1fr;
 }
 .chips,
 .sources {
@@ -141,7 +126,7 @@
   gap: 12px;
   padding: 16px;
   border: 1.5px dashed var(--hairline-strong);
-  border-radius: var(--r-card);
+  border-radius: var(--r-inner);
   background: var(--fill-1);
   cursor: pointer;
   transition: border-color var(--t-fast), background-color var(--t-fast);
@@ -164,8 +149,8 @@
   width: 40px;
   height: 40px;
   border-radius: 12px;
-  color: var(--accent);
-  background: var(--accent-soft);
+  color: var(--text-2);
+  background: var(--fill-1);
 }
 .drop.has-file .drop-icon {
   color: var(--gain);
@@ -222,6 +207,82 @@
 /* ---------------------------------------------------------------- settings */
 
 .setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 64px;
+  padding: 12px 0;
+}
+.setting + .setting {
+  border-top: 1px solid var(--hairline);
+}
+.setting:last-child {
+  padding-bottom: 0;
+}
+.setting code,
+.row-sub code {
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+}
+.key-form {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 10px;
+  align-items: end;
+  margin-bottom: 10px;
+}
+.key-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--gold-soft);
+  color: var(--gold);
+}
+.secret {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 16px;
+  border: 1px solid color-mix(in oklab, var(--gold) 40%, transparent);
+  border-radius: var(--r-inner);
+  background: var(--gold-soft);
+}
+.secret-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.secret-value {
+  flex: 1;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--fill-1);
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+  word-break: break-all;
+}
+.feeds li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--hairline);
+}
+.feeds a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  font-size: var(--t-sm);
+}
+.feeds a:hover {
+  text-decoration: underline;
+}
+
+.setting {
   flex-wrap: wrap;
 }
 .setting-text {
@@ -275,8 +336,8 @@
   border-radius: 50%;
   font-size: 13px;
   font-weight: 700;
-  color: var(--accent);
-  background: var(--accent-soft);
+  color: var(--text);
+  background: var(--fill-2);
 }
 .steps h3,
 .mail-bank h3 {
@@ -295,6 +356,25 @@
 }
 .steps .form {
   margin-top: 8px;
+}
+
+.fallback {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--hairline);
+  font-size: 14px;
+  color: var(--text-2);
+}
+.fallback summary {
+  cursor: pointer;
+  font-weight: 580;
+}
+.fallback p {
+  max-width: 62ch;
+  margin-top: 8px;
+}
+.steps .copy-line {
+  margin-bottom: 8px;
 }
 
 .mail-state {
@@ -322,7 +402,7 @@
   gap: 12px;
   min-height: 44px;
   padding: 8px 24px;
-  border-radius: var(--r-card);
+  border-radius: var(--r-inner);
   font-size: 13.5px;
   color: var(--text-2);
 }
@@ -359,9 +439,6 @@
   justify-content: space-between;
   gap: 12px;
 }
-.mail-bank .setting {
-  min-height: 56px;
-}
 .mail-bank-form {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -384,14 +461,12 @@
 .mail-why {
   white-space: normal;
 }
-.txn-alert {
-  margin-left: 8px;
-  font-weight: 560;
-}
 
 /* ---------------------------------------------------------------- the way in */
 
 .auth {
+  display: grid;
+  min-height: 100svh;
   grid-template-columns: minmax(0, 1.25fr) minmax(400px, 1fr);
   align-items: stretch;
   place-items: stretch;
@@ -399,13 +474,18 @@
   overflow: hidden;
 }
 .auth-side {
+  position: relative; /* above the drawing, which runs the full width of the page */
+  z-index: 1;
   display: grid;
   place-items: center;
   padding: 24px;
 }
 .auth-card {
+  display: grid;
   justify-items: start;
-  text-align: left;
+  align-content: start;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
   gap: 8px;
   width: min(400px, 100%);
   padding: 32px;
@@ -413,11 +493,14 @@
   animation: auth-in 520ms var(--ease-out) both;
 }
 .auth-card h1 {
-  font-size: 30px;
+  font-weight: 640;
+  letter-spacing: -0.035em;
+  font-size: 34px;
   line-height: 1.15;
   margin-top: 12px;
 }
 .auth-card .form {
+  width: 100%;
   gap: 16px;
   margin: 16px 0 8px;
 }
@@ -509,12 +592,12 @@
   display: block;
   width: 100%;
   height: 100%;
-  border-radius: 6.5% / 10.3%;
+  border-radius: 4.12% / 6.54%;
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22), 0 30px 50px -28px rgb(0 0 0 / 0.75);
   animation: drift 7s ease-in-out infinite alternate;
 }
 .scene-card--shares {
-  background: linear-gradient(135deg, #4f46e5, #2a2486);
+  background: linear-gradient(135deg, #2a66d9, #133a86);
 }
 .scene-card--dollars {
   background: linear-gradient(135deg, #2f3548, #12151f);
@@ -531,18 +614,18 @@
 }
 .scene-label {
   fill: #fff;
-  font: 700 21px var(--font-display);
+  font: 700 21px var(--font);
 }
 .scene-sign {
   fill: #fff;
   fill-opacity: 0.92;
-  font: 700 92px var(--font-display);
+  font: 700 92px var(--font);
 }
 .scene-words {
   position: absolute;
   left: clamp(24px, 6%, 64px);
   top: clamp(24px, 7%, 64px);
-  font-family: var(--font-display);
+  font-family: var(--font);
   font-size: clamp(28px, 3.4vw, 48px);
   font-weight: 700;
   letter-spacing: -0.03em;
@@ -586,9 +669,8 @@
 }
 
 @media (max-width: 720px) {
-  .money-bar .seg-item {
-    padding: 0 2px;
-    font-size: 12px;
+  .key-form {
+    grid-template-columns: 1fr;
   }
   .input,
   .dd {
@@ -631,10 +713,6 @@
   }
 }
 
-/* the chosen tab has to stand out from its track in the dark too */
-.seg-lens {
-  background: light-dark(var(--glass-fill-strong), rgb(255 255 255 / 0.15));
-}
 .mail-bank-form .field {
   grid-template-columns: minmax(0, 1fr);
 }

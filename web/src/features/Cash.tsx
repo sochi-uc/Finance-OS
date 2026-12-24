@@ -16,32 +16,33 @@ export default function Cash() {
 
   return (
     <>
-      <div className="wallets">
-        <article className="wallet wallet--ngn">
-          <div className="wallet-head">
-            <span className="wallet-flag" aria-hidden="true">₦</span>
-            <span className="label">Naira cash</span>
-          </div>
-          <Money className="wallet-value">{ngn(v.ngnCash, true)}</Money>
-          <div className="wallet-actions">
-            <button type="button" className="btn btn--glass" onClick={() => open({ kind: 'fund' })}>
+      <div className="purses">
+        <article className="purse card">
+          <span className="purse-sign" aria-hidden="true">
+            ₦
+          </span>
+          <h3 className="label">Naira</h3>
+          <Money className="purse-value">{ngn(v.ngnCash, true)}</Money>
+          <div className="row-actions">
+            <button type="button" className="btn" onClick={() => open({ kind: 'fund' })}>
               <Icon name="swap" size={15} /> Buy dollars
             </button>
           </div>
         </article>
-
-        <article className="wallet wallet--usd">
-          <div className="wallet-head">
-            <span className="wallet-flag" aria-hidden="true">$</span>
-            <span className="label">Dollar wallet</span>
-          </div>
-          <Money className="wallet-value">{usd(v.usdCash)}</Money>
-          <Money className="wallet-sub">≈ {ngn(v.usdCash * fx)}</Money>
-          <div className="wallet-actions">
-            <button type="button" className="btn btn--glass" onClick={() => open({ kind: 'fund' })}>
+        <article className="purse card">
+          <span className="purse-sign" aria-hidden="true">
+            $
+          </span>
+          <h3 className="label">Dollars</h3>
+          <Money className="purse-value">{usd(v.usdCash)}</Money>
+          <p className="muted small">
+            about <Money>{ngn(v.usdCash * fx)}</Money>
+          </p>
+          <div className="row-actions">
+            <button type="button" className="btn" onClick={() => open({ kind: 'fund' })}>
               <Icon name="plus" size={15} /> Add
             </button>
-            <button type="button" className="btn btn--glass" onClick={() => open({ kind: 'convert' })} disabled={v.usdCash <= 0}>
+            <button type="button" className="btn" onClick={() => open({ kind: 'convert' })} disabled={v.usdCash <= 0}>
               <Icon name="swap" size={15} /> To Naira
             </button>
           </div>

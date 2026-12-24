@@ -3,7 +3,7 @@ import type { Quote, WatchItem } from '../api/types'
 import { ngn, num, pct, usd } from '../lib/format'
 import { useApp } from '../state/actions'
 import type { MarketSection } from '../state/prefs'
-import { Card, Delta, Empty, Segmented, Spinner } from '../ui/Bits'
+import { Card, Delta, Empty, Segmented, Spinner, Tabs } from '../ui/Bits'
 import { AreaChart, RangeBar, Sparkline } from '../ui/charts'
 import { Fresh, RefreshButton } from '../ui/Fresh'
 import Icon from '../ui/Icon'
@@ -16,7 +16,7 @@ export const MIN_HISTORY = 5
 export const levelsAreOld = (w: WatchItem) => w.resistance > w.support && (w.price > w.resistance * 1.25 || w.price < w.support * 0.75)
 
 /** Markets: what the exchanges did, the news that touches your names, and your research cards. */
-export default function Markets({ section, onSection }: { section: MarketSection; onSection: (s: MarketSection) => void }) {
+export default function Markets({ section }: { section: MarketSection }) {
   const { open } = useApp()
   return (
     <div className="page">
@@ -34,11 +34,11 @@ export default function Markets({ section, onSection }: { section: MarketSection
 
       <Board />
 
-      <div className="toolbar">
-        <Segmented<MarketSection>
-          label="Section"
+      <div className="toolbar toolbar--tabs">
+        <Tabs<MarketSection>
+          label="Markets"
           value={section}
-          onChange={onSection}
+          href={(s) => `#/research/${s}`}
           options={[
             { value: 'watchlist', label: 'Watchlist' },
             { value: 'news', label: 'News' },

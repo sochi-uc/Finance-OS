@@ -47,10 +47,9 @@ export default function AuthScreen({ onAuthenticated }: { onAuthenticated: (u: U
 
   return (
     <div className="auth">
-      <div className="wallpaper" aria-hidden="true" />
       <Scene />
       <main className="auth-side">
-        <div className="auth-card glass">
+        <div className="auth-card">
           <BrandMark size={48} />
           <h1>{register ? 'Create your account' : greeting()}</h1>
           <p className="muted">{register ? 'Your accounts, shares and plans in one private place.' : 'Sign in to see where your money stands.'}</p>

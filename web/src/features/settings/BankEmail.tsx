@@ -260,44 +260,30 @@ function Setup({ view, onView, onCancel }: { view: MailView; onView: (v: MailVie
   return (
     <Card title={onCancel ? 'Change Google details' : 'Connect Gmail'}>
       <p className="prose muted">
-        Your bank alerts and statements file themselves once this is done. It takes about ten minutes, once. The app can only read mail, never send or delete it.
+        Your bank alerts and statements file themselves once this is done. You set it up once. The app can only read mail, never send or delete it.
       </p>
       <ol className="steps">
-        <Step n={1} title="Make a Google project">
+        <Step n={1} title="Make the Google client">
           <p>
-            <a href="https://console.cloud.google.com/projectcreate" {...out}>
-              Create a project
+            Open{' '}
+            <a href="https://console.cloud.google.com/auth/overview/personal" {...out}>
+              Google’s setup for personal apps
             </a>{' '}
-            with any name, then{' '}
-            <a href="https://console.cloud.google.com/apis/library/gmail.googleapis.com" {...out}>
-              turn on the Gmail API
-            </a>{' '}
-            in it.
-          </p>
-        </Step>
-        <Step n={2} title="Name the app and publish it">
-          <p>
-            Fill in the{' '}
-            <a href="https://console.cloud.google.com/auth/overview" {...out}>
-              Google Auth Platform
-            </a>{' '}
-            form with audience “External”. Then open{' '}
-            <a href="https://console.cloud.google.com/auth/audience" {...out}>
-              Audience
-            </a>{' '}
-            and press “Publish app”. If it stays in testing, Google ends the permission every 7 days.
-          </p>
-        </Step>
-        <Step n={3} title="Create the client">
-          <p>
-            <a href="https://console.cloud.google.com/auth/clients/create" {...out}>
-              Create a client
-            </a>{' '}
-            of type “Web application” and add this under “Authorised redirect URIs”:
+            and make a project with any name. Choose “Web application” and add this redirect URI:
           </p>
           <CopyLine text={callbackUrl} label="the redirect address" />
+          <p>Accept the terms, press Continue, then “Download JSON” before you close the box. Google won’t show the secret again.</p>
         </Step>
-        <Step n={4} title="Bring it here">
+        <Step n={2} title="Turn on Gmail">
+          <p>
+            Open the{' '}
+            <a href="https://console.cloud.google.com/apis/library/gmail.googleapis.com" {...out}>
+              Gmail API
+            </a>
+            , check that your project is the one at the top, and press Enable.
+          </p>
+        </Step>
+        <Step n={3} title="Bring it here">
           <div className="form">
             <FileDrop file={file} accept=".json,application/json" label="Drop the file Google gives you" note="client_secret_….json fills in both boxes" onFile={(f) => void read(f)} />
             {fileError && (
@@ -330,6 +316,16 @@ function Setup({ view, onView, onCancel }: { view: MailView; onView: (v: MailVie
           </div>
         </Step>
       </ol>
+      <details className="fallback">
+        <summary>Google doesn’t offer the personal setup?</summary>
+        <p>
+          Make a project the usual way with the audience set to “External”, create a “Web application” client with the same redirect URI, then open{' '}
+          <a href="https://console.cloud.google.com/auth/audience" {...out}>
+            Audience
+          </a>{' '}
+          and press “Publish app”. Left in testing, Google ends the permission every 7 days.
+        </p>
+      </details>
     </Card>
   )
 }

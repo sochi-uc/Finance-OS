@@ -2,28 +2,30 @@ import { useEffect, useMemo, useState } from 'react'
 import type { Account, Cashflow, TransactionFilter } from '../api/types'
 import { ngn, usd } from '../lib/format'
 import { useApp } from '../state/actions'
-import type { MoneySection } from '../state/prefs'
+import type { Go, MoneySection } from '../state/prefs'
 import { useMoney, windowStart, type Range } from '../state/useMoney'
-import { Card, Empty, Money as Amount, Segmented, Spinner } from '../ui/Bits'
+import { Card, Empty, Figure, Figures, Money as Amount, Segmented, Spinner, Tabs } from '../ui/Bits'
 import { AreaChart, FlowBars, Meter } from '../ui/charts'
 import Icon from '../ui/Icon'
 import Select from '../ui/Select'
 import Budget from './Budget'
 import Cash from './Cash'
-import Accounts from './money/Accounts'
 import { AccountDialog, ImportDialog } from './money/dialogs'
 import { CADENCE, CATEGORY, amount, fullDate, monthYear, shortDate, signedAmount } from './money/labels'
 import Reconcile from './money/Reconcile'
 import Transactions from './money/Transactions'
+import Wallet from './money/Wallet'
 
 type Open = { kind: 'import' } | { kind: 'account'; account?: Account } | null
 
 /**
  * Money: one place for the cash you hold, the monthly plan and what your bank statements say happened.
- * Three headline figures sit above five sections; the section lives in the URL (#/money/budget).
+ * The section and the account being looked at live in the URL (#/money/activity/<account>), so back, refresh
+ * and links from the wallet all land on the same view.
  */
-export default function Money({ section: tab, onSection: setTab }: { section: MoneySection; onSection: (s: MoneySection) => void }) {
-  const [accountId, setAccountId] = useState<string>('all')
+export default function Money({ section: tab, account, go }: { section: MoneySection; account?: string; go: Go }) {
+  const accountId = account ?? 'all'
+  const setAccountId = (id: string) => go('money', tab, id === 'all' ? undefined : id)
   const [range, setRange] = useState<Range>('12m')
   const [filter, setFilter] = useState<TransactionFilter>({})
   const [dialog, setDialog] = useState<Open>(null)
@@ -32,12 +34,12 @@ export default function Money({ section: tab, onSection: setTab }: { section: Mo
 
   // An account that was deleted elsewhere can't stay selected.
   useEffect(() => {
-    if (accounts && accountId !== 'all' && !accounts.some((a) => a.id === accountId)) setAccountId('all')
-  }, [accounts, accountId])
+    if (accounts && account && !accounts.some((a) => a.id === account)) go('money', tab)
+  }, [accounts, account, go, tab])
 
   const showTransactions = (f: TransactionFilter) => {
     setFilter(f)
-    setTab('activity')
+    go('money', 'activity', account)
   }
 
   const ready = accounts && cashflow && reconcile ? { accounts, cashflow, reconcile } : null
@@ -128,44 +130,19 @@ export default function Money({ section: tab, onSection: setTab }: { section: Mo
 
   return (
     <div className="page">
-      <Head sub={span} actions={action} />
+      <header className="page-head">
+        <div>
+          <h1 className="page-title">Money</h1>
+          <p className="page-sub">{span}</p>
+        </div>
+        {action && <div className="page-actions">{action}</div>}
+      </header>
 
-      <div className="glance" role="group" aria-label="Money at a glance">
-        <button type="button" className={`glance-item card${tab === 'cash' ? ' is-active' : ''}`} onClick={() => setTab('cash')}>
-          <span className="label">Cash on hand</span>
-          <Amount className="glance-value">{ngn(data.valuation.cashNgn)}</Amount>
-          <span className="glance-sub muted">
-            <Amount>{ngn(data.valuation.ngnCash)}</Amount> + <Amount>{usd(data.valuation.usdCash)}</Amount>
-          </span>
-        </button>
-        <button type="button" className={`glance-item card${tab === 'budget' ? ' is-active' : ''}`} onClick={() => setTab('budget')}>
-          <span className="label">{plan.unallocated < 0 ? 'Over plan' : 'Left to plan'}</span>
-          <Amount className={`glance-value${plan.unallocated < 0 ? ' tone-loss' : ''}`}>{ngn(Math.abs(plan.unallocated))}</Amount>
-          <span className="glance-sub muted">
-            of <Amount>{ngn(plan.income)}</Amount> monthly income
-          </span>
-        </button>
-        <button type="button" className={`glance-item card${isStatementTab ? ' is-active' : ''}`} onClick={() => setTab('spending')}>
-          <span className="label">Monthly spending</span>
-          {hasData && spent ? (
-            <>
-              <Amount className="glance-value">{amount(spent.avgMonthlySpending, ready!.cashflow.currency)}</Amount>
-              <span className="glance-sub muted">average, {scoped.length === 1 ? scoped[0]!.name : 'all accounts'}</span>
-            </>
-          ) : (
-            <>
-              <span className="glance-value muted">No data yet</span>
-              <span className="glance-sub muted">Import a statement</span>
-            </>
-          )}
-        </button>
-      </div>
-
-      <div className="toolbar money-bar">
-        <Segmented<MoneySection>
-          label="Section"
+      <div className="toolbar toolbar--tabs">
+        <Tabs<MoneySection>
+          label="Money"
           value={tab}
-          onChange={setTab}
+          href={(s) => `#/money/${s}${account ? `/${account}` : ''}`}
           options={[
             { value: 'cash', label: 'Accounts' },
             { value: 'budget', label: 'Budget' },
@@ -175,7 +152,7 @@ export default function Money({ section: tab, onSection: setTab }: { section: Mo
           ]}
         />
         {statements && (
-          <div className="row-actions">
+          <div className="row-actions scope">
             {ready.accounts.length > 1 && <Select label="Account" value={accountId} onChange={setAccountId} options={accountOptions} className="money-account" />}
             {tab !== 'reconcile' && (
               <Segmented<Range>
@@ -195,43 +172,52 @@ export default function Money({ section: tab, onSection: setTab }: { section: Mo
 
       {tab === 'cash' ? (
         <>
-          {error && !accounts ? (
-            statementBody()
-          ) : accounts?.length === 0 ? (
-            statementBody()
-          ) : (
-            <Accounts
-              accounts={accounts}
-              selected={accountId}
-              onSelect={setAccountId}
-              onAdd={() => setDialog({ kind: 'account' })}
-              onEdit={(account) => setDialog({ kind: 'account', account })}
-              onImport={() => setDialog({ kind: 'import' })}
-              onActivity={() => showTransactions({})}
+          {(error && !accounts) || accounts?.length === 0 ? statementBody() : <Wallet accounts={accounts} onActivity={(id) => go('money', 'activity', id)} />}
+          <Figures label="Money at a glance">
+            <Figure
+              label="Cash to invest"
+              value={ngn(data.valuation.cashNgn)}
+              sub={
+                <>
+                  <Amount>{ngn(data.valuation.ngnCash)}</Amount> + <Amount>{usd(data.valuation.usdCash)}</Amount>
+                </>
+              }
             />
-          )}
-          <h2 className="section-title">Cash in your portfolio</h2>
-          <Cash />
+            <Figure
+              label={plan.unallocated < 0 ? 'Over plan' : 'Left to plan'}
+              value={ngn(Math.abs(plan.unallocated))}
+              tone={plan.unallocated < 0 ? 'loss' : undefined}
+              sub={
+                <>
+                  of <Amount>{ngn(plan.income)}</Amount> monthly income
+                </>
+              }
+              onClick={() => go('money', 'budget')}
+            />
+            {hasData && spent ? (
+              <Figure label="Monthly spending" value={amount(spent.avgMonthlySpending, ready!.cashflow.currency)} sub={`average, ${scoped.length === 1 ? scoped[0]!.name : 'all accounts'}`} onClick={() => go('money', 'spending', account)} />
+            ) : (
+              <Figure label="Monthly spending" value="No data yet" sub="Import a statement" plain />
+            )}
+          </Figures>
+          <section className="pocket" aria-labelledby="pocket-title">
+            <h2 className="section-title" id="pocket-title">
+              Naira and dollars
+            </h2>
+            <Cash />
+          </section>
         </>
-      ) : tab === 'budget' ? <Budget /> : statementBody()}
+      ) : tab === 'budget' ? (
+        <Budget />
+      ) : (
+        statementBody()
+      )}
 
       {dialog?.kind === 'import' && ready && (
         <ImportDialog accounts={ready.accounts} preselect={accountId === 'all' ? undefined : accountId} onClose={() => setDialog(null)} onDone={() => void reload()} />
       )}
       {dialog?.kind === 'account' && <AccountDialog account={dialog.account} onClose={() => setDialog(null)} onDone={() => void reload()} />}
     </div>
-  )
-}
-
-function Head({ sub, actions }: { sub: React.ReactNode; actions?: React.ReactNode }) {
-  return (
-    <header className="page-head">
-      <div>
-        <h1 className="page-title">Money</h1>
-        <p className="page-sub">{sub}</p>
-      </div>
-      {actions && <div className="page-actions">{actions}</div>}
-    </header>
   )
 }
 
@@ -250,17 +236,17 @@ function Overview({ flow, onShow }: { flow: Cashflow; onShow: (f: TransactionFil
 
   return (
     <>
-      <div className="kpis">
-        <Stat label="Money in" value={f(t.in)} sub={`over ${t.months} month${t.months === 1 ? '' : 's'} of statements`} />
-        <Stat label="Spending" value={f(t.spending)} sub={`about ${f(t.avgMonthlySpending)} a month`} />
-        <Stat label="Sent to investments" value={f(t.invested)} sub={t.invested > 0 ? 'savings apps and brokers' : 'nothing yet'} />
-        <Stat
+      <Figures label="This period">
+        <Figure label="Money in" value={f(t.in)} sub={`over ${t.months} month${t.months === 1 ? '' : 's'} of statements`} />
+        <Figure label="Spending" value={f(t.spending)} sub={`about ${f(t.avgMonthlySpending)} a month`} />
+        <Figure label="Sent to investments" value={f(t.invested)} sub={t.invested > 0 ? 'savings apps and brokers' : 'nothing yet'} />
+        <Figure
           label="Kept"
           value={signedAmount(t.net, ccy)}
           tone={t.net < 0 ? 'loss' : undefined}
           sub={t.in > 0 ? `${t.savingsRatePct.toFixed(0)}% of what came in` : 'no money in yet'}
         />
-      </div>
+      </Figures>
 
       {flow.insights.length > 0 && (
         <Card title="What stands out">
@@ -328,7 +314,7 @@ function Overview({ flow, onShow }: { flow: Cashflow; onShow: (f: TransactionFil
 
         <Card title="Balance" action={balance.length > 0 && <Amount className="muted small">{f(balance.at(-1)!.value)} now</Amount>}>
           {balance.length > 1 ? (
-            <AreaChart points={balance} height={240} ariaLabel="Account balance over time" />
+            <AreaChart points={balance} height={300} ariaLabel="Account balance over time" />
           ) : (
             <p className="muted pad">Import statements with a running balance to see this line.</p>
           )}
@@ -413,16 +399,6 @@ function Overview({ flow, onShow }: { flow: Cashflow; onShow: (f: TransactionFil
         </Card>
       </div>
     </>
-  )
-}
-
-function Stat({ label, value, sub, tone }: { label: string; value: string; sub: string; tone?: 'loss' }) {
-  return (
-    <section className="card kpi kpi--static">
-      <span className="label">{label}</span>
-      <Amount className={`kpi-value${tone ? ` tone-${tone}` : ''}`}>{value}</Amount>
-      <span className="kpi-sub muted">{sub}</span>
-    </section>
   )
 }
 

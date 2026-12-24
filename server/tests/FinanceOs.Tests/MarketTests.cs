@@ -94,6 +94,23 @@ public sealed class MarketParsingTests
     }
 
     [Fact]
+    public void Us_prices_after_midnight_carry_only_a_date_and_keep_the_sessions_move()
+    {
+        var batch = PublicMarketSource.ParseUs("""
+            {"FormattedQuoteResult":{"FormattedQuote":[
+              {"code":0,"symbol":"VOO","currencyCode":"USD","last":"675.39","change":"+5.45","previous_day_closing":"675.39","last_time":"2026-12-23","timeZone":"EST"},
+              {"code":0,"symbol":"KO","currencyCode":"USD","last":"93.59","change":"-0.41","previous_day_closing":"93.59","last_time":"2026-07-23","timeZone":"EDT"},
+              {"code":0,"symbol":"FLAT","currencyCode":"USD","last":"10.00","change":"UNCH","previous_day_closing":"10.00","last_time":"2026-12-23","timeZone":"EST"},
+              {"code":0,"symbol":"ODD","currencyCode":"USD","last":"5.00","last_time":"yesterday"}]}}
+            """);
+        Assert.Equal(["VOO", "KO", "FLAT"], batch.Quotes.Select(q => q.Symbol));
+        Assert.Equal([0.81m, -0.44m, 0m], batch.Quotes.Select(q => q.ChangePct));
+        Assert.Equal(new DateTimeOffset(2026, 12, 23, 21, 0, 0, TimeSpan.Zero), batch.Quotes[0].AsOf);
+        Assert.Equal(new DateTimeOffset(2026, 7, 23, 20, 0, 0, TimeSpan.Zero), batch.Quotes[1].AsOf);
+        Assert.Equal(new DateOnly(2026, 12, 23), batch.Closes[0].Day);
+    }
+
+    [Fact]
     public void Index_and_exchange_rate_parse()
     {
         var index = PublicMarketSource.ParseIndex("""{"IndiciesData":[[1797811200000.0,226299.47],[1797897600000.0,226605.70]]}""");

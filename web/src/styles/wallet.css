@@ -1,0 +1,390 @@
+/* ==========================================================================
+   The wallet: a stack of cards with the figures beside them.
+   Each card shows a strip of itself; the open one shows all of itself, and the cards under it slide
+   down by exactly that much. Only transforms move, so a change of mind mid-slide just turns round.
+   ========================================================================== */
+
+.wallet {
+  --card-w: 360px;
+  --card-h: calc(var(--card-w) * 214 / 340);
+  --strip: 62px;
+  --room: 14px;
+  --pad: 28px;
+  container-type: inline-size;
+  position: relative;
+  isolation: isolate;
+  overflow: clip; /* not hidden: focusing a card that is partly in the pocket must not scroll the wallet */
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-window);
+  /* The open card tints the surface it lies on. */
+  background:
+    radial-gradient(640px 460px at 190px 58%, color-mix(in oklab, var(--tint) light-dark(17%, 24%), transparent), transparent 72%),
+    var(--surface);
+  transition: --tint 600ms ease-out;
+}
+.wallet-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: var(--pad) var(--pad) 20px;
+}
+.wallet-none {
+  max-width: 46ch;
+  padding: 0 var(--pad) var(--pad);
+  color: var(--text-2);
+}
+.wallet-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 32px;
+  padding: 0 var(--pad) var(--pad);
+}
+
+/* ---------------------------------------------------------------- the stack */
+
+.stack {
+  position: relative;
+  height: calc((var(--n) - 1) * var(--strip) + var(--card-h) + var(--room));
+  /* Cards may throw a shadow sideways, but the ones below the edge stay in the pocket. */
+  clip-path: inset(-24px -24px 0 -24px);
+}
+/* The lip of the pocket the cards sit in */
+.stack::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  bottom: 0;
+  inset-inline: 0;
+  height: 1px;
+  background: var(--hairline-strong);
+}
+.stack-item {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--card-h);
+  transform: translateY(calc(var(--i) * var(--strip) + var(--down) * (var(--card-h) - var(--strip) + var(--room))));
+  transition: transform var(--t-slide) var(--ease-slide);
+}
+.stack-hit {
+  display: grid;
+  grid-template-columns: var(--card-w) minmax(0, 1fr);
+  width: 100%;
+  height: 100%;
+  text-align: left;
+}
+.stack-hit:focus-visible {
+  outline: none;
+}
+.stack-card {
+  display: block;
+  width: var(--card-w);
+  height: var(--card-h);
+  border-radius: 4.12% / 6.54%;
+  box-shadow: 0 -8px 20px -10px light-dark(rgb(20 24 26 / 0.35), rgb(0 0 0 / 0.75)), 0 2px 3px rgb(0 0 0 / 0.14);
+  transition: transform var(--t-med) var(--ease-out);
+}
+.stack-hit:focus-visible .stack-card {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.stack-item.is-front .stack-card {
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.16), 0 20px 36px -18px light-dark(rgb(20 24 26 / 0.6), rgb(0 0 0 / 0.95));
+}
+@media (hover: hover) {
+  .stack-item:not(.is-front) .stack-hit:hover .stack-card {
+    transform: translateY(-7px);
+  }
+  .stack-item:not(.is-front) .stack-hit:hover .stack-name {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+.stack-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: var(--strip);
+  margin-left: 28px;
+  border-top: 1px solid var(--hairline);
+}
+.stack-item:first-child .stack-line {
+  border-top-color: transparent;
+}
+.stack-item.is-front .stack-line {
+  opacity: 0; /* still read aloud: it is this button's name */
+}
+.stack-id {
+  display: grid;
+  min-width: 0;
+}
+.stack-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.stack-when {
+  font-size: var(--t-sm);
+  color: var(--text-3);
+}
+.stack-amount {
+  font-size: 20px;
+  font-weight: 620;
+  letter-spacing: -0.025em;
+  white-space: nowrap;
+}
+.stack-open {
+  position: absolute;
+  inset: 0 0 0 calc(var(--card-w) + 28px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 10px 0 4px;
+  pointer-events: none; /* the card underneath keeps its clicks; the buttons take theirs back */
+  animation: open-in 320ms 60ms var(--ease-out) both;
+}
+.stack-open .btn {
+  pointer-events: auto;
+}
+.stack-open > div:first-child {
+  display: grid;
+  gap: 2px;
+}
+.stack-figure {
+  margin: 2px 0 6px;
+  font-size: clamp(30px, 4.6cqw, 50px);
+  font-weight: 620;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
+  white-space: nowrap;
+}
+.stack-open .stack-name {
+  font-size: var(--t-lg);
+}
+.stack-open .stack-when {
+  color: var(--text-2);
+  font-size: var(--t-md);
+}
+@keyframes open-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.stack--wait .stack-card {
+  background: light-dark(#e7eae9, #25292b);
+  border: 1px solid var(--hairline);
+}
+
+/* The art inside a card */
+.bankcard-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+}
+.bankcard-edge {
+  stroke: light-dark(rgb(0 0 0 / 0.14), rgb(255 255 255 / 0.2));
+}
+.bankcard-digits {
+  font: 600 19px var(--font-mono);
+  letter-spacing: 0.06em;
+}
+.bankcard-small {
+  font: 560 13px system-ui, sans-serif;
+}
+.bankcard-uba {
+  font: italic 800 30px system-ui, sans-serif;
+}
+.bankcard-access {
+  font: italic 700 27px system-ui, sans-serif;
+}
+.bankcard-opay {
+  font: 800 30px system-ui, sans-serif;
+}
+.bankcard-verve {
+  font: italic 800 21px system-ui, sans-serif;
+}
+.bankcard-debit {
+  font: 700 11px system-ui, sans-serif;
+  letter-spacing: 0.06em;
+}
+.bankcard-plain {
+  font: 650 24px var(--font);
+}
+
+/* ---------------------------------------------------------------- what the open card did lately */
+
+.wallet-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-left: 32px;
+  border-left: 1px solid var(--hairline);
+}
+.wallet-panel > .card-actions {
+  display: none;
+}
+.panel-in {
+  animation: page-in var(--t-med) ease-out;
+}
+.panel-none {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  max-width: 44ch;
+  color: var(--text-3);
+}
+.panel-none h3 {
+  color: var(--text);
+}
+.panel-none .link-btn {
+  margin-top: 6px;
+}
+.in-out {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.in-out dt {
+  font-size: var(--t-sm);
+  color: var(--text-3);
+}
+.in-out dd {
+  font-size: var(--t-lg);
+  font-weight: 620;
+  letter-spacing: -0.015em;
+}
+.lines {
+  margin-top: 16px;
+  border-top: 1px solid var(--hairline);
+}
+.lines li {
+  display: grid;
+  grid-template-columns: 50px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  font-size: 14px;
+}
+.lines li + li {
+  border-top: 1px solid var(--hairline);
+}
+.lines-when {
+  font-size: var(--t-sm);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.lines-who {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lines .money {
+  font-weight: 600;
+}
+.ghost {
+  display: inline-block;
+  width: 84px;
+  height: 14px;
+  border-radius: 5px;
+  background: var(--fill-2);
+}
+.ghost--line {
+  grid-column: 1 / -1;
+  width: 100%;
+  opacity: 0.6;
+}
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.wallet .mail-line {
+  border-radius: 0;
+  border-top: 1px solid var(--hairline);
+  padding: 12px var(--pad);
+}
+
+/* ---------------------------------------------------------------- less room */
+
+@container (max-width: 1120px) {
+  .wallet-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+  .wallet-panel {
+    padding: 0;
+    border-left: 0;
+  }
+  .lines {
+    margin-top: 12px;
+  }
+}
+@media (max-width: 720px) {
+  .wallet {
+    --pad: 16px;
+    --strip: 58px;
+    --card-w: 188px;
+    --room: 10px;
+    margin: 0 calc(-1 * var(--edge));
+    border-inline: 0;
+    border-radius: 0;
+    background:
+      radial-gradient(360px 340px at 110px 42%, color-mix(in oklab, var(--tint) light-dark(17%, 24%), transparent), transparent 74%),
+      var(--surface);
+  }
+  .stack-line {
+    display: grid;
+    align-content: center;
+    justify-content: stretch;
+    gap: 0;
+    margin-left: 14px;
+    line-height: 1.3;
+  }
+  .stack-line .stack-when {
+    display: none;
+  }
+  .stack-name,
+  .stack-open .stack-name {
+    font-size: 14px;
+    font-weight: 560;
+  }
+  .stack-amount {
+    font-size: var(--t-lg);
+  }
+  .stack-open {
+    left: calc(var(--card-w) + 14px);
+    justify-content: center;
+    padding: 0;
+  }
+  .stack-open .stack-when {
+    font-size: var(--t-xs);
+    line-height: 1.35;
+  }
+  .stack-figure {
+    margin: 0 0 4px;
+    font-size: clamp(17px, 5.9vw, 26px);
+    letter-spacing: -0.035em;
+    line-height: 1.2;
+  }
+  .stack-open > .card-actions {
+    display: none;
+  }
+  .wallet-panel > .card-actions {
+    display: flex;
+    margin-top: 12px;
+  }
+  .wallet-panel > .card-actions .btn {
+    flex: 1 1 auto;
+  }
+}
+/* Tablets and split windows: a smaller card leaves the figures their room. */
+@media (min-width: 721px) and (max-width: 1000px) {
+  .wallet {
+    --card-w: 300px;
+    --pad: 24px;
+  }
+}

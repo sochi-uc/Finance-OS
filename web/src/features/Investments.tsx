@@ -5,8 +5,10 @@ import { money, ngn, pct, qty, signed, tone } from '../lib/format'
 import { useApp } from '../state/actions'
 import { dayMove } from '../state/dayMove'
 import { Card, Delta, Empty, Money, Segmented } from '../ui/Bits'
+import { Sparkline } from '../ui/charts'
 import { Fresh, RefreshButton } from '../ui/Fresh'
 import Icon from '../ui/Icon'
+import { MIN_HISTORY } from './Research'
 
 type Filter = 'all' | 'NGX' | 'US'
 type Sort = 'value' | 'day' | 'pnl' | 'name'
@@ -34,6 +36,7 @@ export default function Investments() {
   const day = dayMove(rows, data.settings.fxRate, quote)
   const typed = data.holdings.filter((h) => !quote(h.ticker, h.market))
   const auto = data.settings.autoPrices
+  const trends = rows.some((h) => (quote(h.ticker, h.market)?.history.length ?? 0) >= MIN_HISTORY)
 
   const remove = (h: Holding) =>
     open({
@@ -51,23 +54,24 @@ export default function Investments() {
   return (
     <div className="page">
       <header className="page-head">
-        <div>
-          <h1 className="page-title">Investments</h1>
-          <p className="page-sub">
-            <Money>{ngn(value)}</Money>
-            <span className={`tone-${tone(pnl)}`}>
-              <Money> {signed(pnl, ngn)}</Money>
+        <div className="lead-text">
+          <h1 className="lead-label">Investments</h1>
+          <Money className="lead-value">{ngn(value)}</Money>
+          <p className="lead-change">
+            <span className={`strong tone-${tone(pnl)}`}>
+              <Money>{signed(pnl, ngn)}</Money>
             </span>{' '}
-            unrealized
+            since you bought
+            {day && (
+              <>
+                {', '}
+                <span className={`strong tone-${tone(day.amount)}`}>
+                  <Money>{signed(day.amount, ngn)}</Money> <span className="num">({pct(day.pct)})</span>
+                </span>{' '}
+                {day.label === 'Today' ? 'today' : `on ${day.label}`}
+              </>
+            )}
           </p>
-          {day && (
-            <p className="day-line">
-              <span className={`strong tone-${tone(day.amount)}`}>
-                <Money>{signed(day.amount, ngn)}</Money> <span className="num">({pct(day.pct)})</span>
-              </span>
-              <span>{day.label}</span>
-            </p>
-          )}
         </div>
         <div className="page-actions">
           <button type="button" className="btn" onClick={() => open({ kind: 'trade', side: 'sell' })} disabled={!data.holdings.length}>
@@ -131,6 +135,7 @@ export default function Investments() {
                 <tr>
                   <th scope="col">Asset</th>
                   <th scope="col" className="r">Units</th>
+                  {trends && <th scope="col" className="trend">Trend</th>}
                   <th scope="col" className="r">Price</th>
                   <th scope="col" className="r nowrap">{day?.label ?? 'Day'}</th>
                   <th scope="col" className="r">Value</th>
@@ -154,6 +159,11 @@ export default function Investments() {
                       <Money>{qty(h.units)}</Money>
                       <span className="row-sub">at {money(h.avgCost, h.currency, true)}</span>
                     </td>
+                    {trends && (
+                      <td className="trend">
+                        <Trend h={h} />
+                      </td>
+                    )}
                     <td className="r num">{money(h.price, h.currency, true)}</td>
                     <td className="r">
                       <DayCell h={h} />
@@ -197,7 +207,7 @@ export default function Investments() {
 
       {data.holdings.length > 0 && (
         <div className="card price-status">
-          <div className="account-bar-main">
+          <div className="price-text">
             <Fresh feed="ngx" prefix="NGX prices" />
             <span className="muted small">
               {!auto
@@ -231,6 +241,13 @@ export default function Investments() {
       )}
     </div>
   )
+}
+
+/** The shape of the last closes. Left out until there are enough of them to mean something. */
+function Trend({ h }: { h: Holding }) {
+  const { market } = useApp()
+  const q = market.quote(h.ticker, h.market)
+  return q && q.history.length >= MIN_HISTORY ? <Sparkline series={q.history} width={88} height={30} /> : null
 }
 
 /** The latest session's move on one position, in percent and money. */

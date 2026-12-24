@@ -138,13 +138,27 @@ internal sealed class PublicMarketSource(IHttpClientFactory http, TimeProvider c
             // code 1 is "unknown symbol". Anything not priced in dollars isn't the US listing we asked for.
             if (Number(row, "code") != 0 || Text(row, "currencyCode") != "USD") continue;
             if (Text(row, "symbol") is not { } symbol || Number(row, "last") is not (> 0 and { } price)) continue;
-            if (!DateTimeOffset.TryParse(Text(row, "last_time")?.Insert(26, ":"), CultureInfo.InvariantCulture, DateTimeStyles.None, out var at)) continue;
+            if (UsTime(row) is not { } at) continue;
+            // Overnight the "previous close" rolls on to the price itself while "change" still holds the session's move.
             var previous = Number(row, "previous_day_closing") is > 0 and { } p ? p : price;
+            if (previous == price && Number(row, "change") is { } move && move < price) previous = price - move;
             quotes.Add(new Quote(symbol, Text(row, "name") ?? symbol, Market.US, price, previous, price - previous, Percent(price, previous), at.ToUniversalTime()));
             if (Rules.IsTicker(symbol)) closes.Add(new Close(symbol, Market.US, DateOnly.FromDateTime(at.DateTime), price));
         }
 
         return new QuoteBatch(quotes, closes);
+    }
+
+    /// <summary>
+    /// When the price was struck, on New York's clock: "2026-12-23T16:00:00.000-0500" during and after a session, and
+    /// only "2026-12-23" once the next day has begun, which means that day's close at 16:00.
+    /// </summary>
+    private static DateTimeOffset? UsTime(JsonElement row)
+    {
+        var text = Text(row, "last_time");
+        if (DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
+            return new DateTimeOffset(day.ToDateTime(new TimeOnly(16, 0)), TimeSpan.FromHours(Text(row, "timeZone") == "EDT" ? -4 : -5));
+        return DateTimeOffset.TryParseExact(text, "yyyy-MM-dd'T'HH:mm:ss.fffzzz", CultureInfo.InvariantCulture, DateTimeStyles.None, out var at) ? at : null;
     }
 
     internal static IndexSeries ParseIndex(string json)

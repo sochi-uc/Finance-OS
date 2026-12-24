@@ -230,7 +230,7 @@ export function FlowBars({ bars, height = 220, format, ariaLabel }: { bars: Flow
         })}
       </svg>
       {h && hover != null && (
-        <div className="flow-tip glass" style={{ insetInlineStart: Math.min(Math.max(8, slot * hover + slot / 2 - 90), width - 188) }} role="status">
+        <div className="flow-tip" style={{ insetInlineStart: Math.min(Math.max(8, slot * hover + slot / 2 - 90), width - 188) }} role="status">
           <strong>{h.label}</strong>
           {h.missing ? (
             <span className="muted">No statement for this month</span>

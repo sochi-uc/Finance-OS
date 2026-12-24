@@ -7,12 +7,13 @@
   margin: 0;
 }
 html {
+  scroll-padding-top: calc(var(--bar-h) + 16px);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
 body {
   font-family: var(--font);
-  font-size: 15px;
+  font-size: var(--t-md);
   line-height: 1.5;
   color: var(--text);
   background: var(--bg);
@@ -68,7 +69,6 @@ kbd {
 }
 .num {
   font-variant-numeric: tabular-nums;
-  font-feature-settings: 'tnum', 'ss01';
 }
 .sr-only {
   position: absolute;
@@ -88,8 +88,8 @@ kbd {
   z-index: 100;
   padding: 8px 14px;
   border-radius: var(--r-pill);
-  background: var(--accent);
-  color: #fff;
+  background: var(--text);
+  color: var(--on-ink);
   font-weight: 600;
   transform: translateY(-200%);
 }

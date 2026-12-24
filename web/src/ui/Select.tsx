@@ -137,7 +137,7 @@ export default function Select<T extends string | number>({
         aria-label={label}
         tabIndex={-1}
         aria-activedescendant={open ? `${id}-${active}` : undefined}
-        className="dd-list glass"
+        className="dd-list"
         onKeyDown={(e) => {
           const last = options.length - 1
           if (e.key === 'ArrowDown') (e.preventDefault(), setActive((a) => Math.min(last, a + 1)))

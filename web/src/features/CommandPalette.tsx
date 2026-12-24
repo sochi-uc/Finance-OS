@@ -80,7 +80,7 @@ export default function CommandPalette({ open, onClose, go, act, onPrivacy }: {
   return (
     <dialog
       ref={ref}
-      className="palette glass"
+      className="palette"
       aria-label="Command menu"
       onCancel={(e) => {
         e.preventDefault()

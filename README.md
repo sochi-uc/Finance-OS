@@ -7,7 +7,7 @@
 **Your wealth, in one private place.**
 Net worth · Naira & dollar portfolios · cash flow · research · a journal for every decision.
 
-ASP.NET Core 10 · React 19 + TypeScript · SQLite · Liquid Glass UI
+ASP.NET Core 10 · React 19 + TypeScript · SQLite · server-sent live sync
 
 </div>
 
@@ -15,10 +15,9 @@ ASP.NET Core 10 · React 19 + TypeScript · SQLite · Liquid Glass UI
 
 ## What it does
 
-- **Overview:** net worth, your bank cards with their balances, top positions with the day's move, news about what you own and where your money sits.
+- **Overview:** net worth over time, then your accounts as a stack of bank cards with each amount beside its card. Open one and it slides out with its balance, the month's in and out and its latest payments. Below: positions with the day's move, where your money sits and news about what you own.
 - **Investments:** NGX and US holdings with exact cost basis, P&L, weights, and buy/sell that settles against cash.
-- **Cash:** Naira cash and a dollar wallet. Fund and convert at your rate, with FX history and average dollar cost tracked automatically.
-- **Money:** import bank statements (UBA PDF, password-protected or not, or any bank's CSV). Every line is checked against the bank's printed totals before it is saved, then sorted into categories you can correct and teach. You get monthly in and out, where the money goes, regular payments, bank charges, a balance line, plain-language insights and a reconcile view that matches Finance OS cash to your accounts.
+- **Money:** the same card stack, plus Naira cash and a dollar wallet you can fund and convert at your rate, with FX history and average dollar cost tracked. Import bank statements (UBA PDF, password-protected or not, or any bank's CSV). Every line is checked against the bank's printed totals before it is saved, then sorted into categories you can correct and teach. You get monthly in and out, where the money goes, regular payments, bank charges, a balance line, plain-language insights and a reconcile view that matches Finance OS cash to your accounts.
 - **Budget:** a monthly plan by category, savings rate and over-allocation warnings.
 - **Markets:** NGX and US prices, the All-Share index and the dollar rate refresh by themselves, with business news matched to the companies you follow. Watchlist cards add your support-to-resistance range, thesis and plan, and say so when your levels no longer fit the price.
 - **Bank email:** connect Gmail read-only and UBA, Access and OPay alerts and statements file themselves, locked PDFs included. Set it up under Settings > Email.
@@ -45,7 +44,7 @@ dotnet run --project server/src/FinanceOs.Api --launch-profile http
 Open **http://localhost:8787**, create an account, then set your balances or load the sample portfolio.
 
 - **UI development:** `npm --prefix web run dev` (http://localhost:5174, proxies `/api`).
-- **Tests:** `dotnet test server` (206 tests).
+- **Tests:** `dotnet test server` (207 tests).
 - **Docker:** `docker compose up -d --build` (chiseled non-root image, read-only filesystem; data in the `finance-data` volume).
 
 ## Operate it

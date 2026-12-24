@@ -1,6 +1,6 @@
 import type { User } from '../api/types'
 import type { SettingsSection, Theme } from '../state/prefs'
-import { Card, Segmented } from '../ui/Bits'
+import { Card, Segmented, Tabs } from '../ui/Bits'
 import { Setting, Switch } from '../ui/inputs'
 import BankEmail from './settings/BankEmail'
 import DataTools from './settings/Data'
@@ -15,9 +15,8 @@ const SECTIONS: { value: SettingsSection; label: string }[] = [
   { value: 'data', label: 'Data' },
 ]
 
-export default function Settings({ section, onSection, user, onUser, theme, onTheme, privacy, onPrivacy, onSignOut }: {
+export default function Settings({ section, user, onUser, theme, onTheme, privacy, onPrivacy, onSignOut }: {
   section: SettingsSection
-  onSection: (s: SettingsSection) => void
   user: User
   onUser: (u: User) => void
   theme: Theme
@@ -35,9 +34,7 @@ export default function Settings({ section, onSection, user, onUser, theme, onTh
         </div>
       </header>
 
-      <div className="toolbar money-bar">
-        <Segmented<SettingsSection> label="Section" value={section} onChange={onSection} options={SECTIONS} />
-      </div>
+      <Tabs<SettingsSection> label="Settings" value={section} href={(s) => `#/settings/${s}`} options={SECTIONS} />
 
       {section === 'general' && (
         <>
@@ -47,13 +44,6 @@ export default function Settings({ section, onSection, user, onUser, theme, onTh
             </Setting>
             <Setting title="Hide amounts" note="Blurs every amount until you point at it. Shortcut: H">
               <Switch label="Hide amounts" on={privacy} onChange={onPrivacy} />
-            </Setting>
-          </Card>
-          <Card title="More">
-            <Setting title="Journal" note="Notes, your trade ledger and recent activity.">
-              <a className="btn" href="#/journal">
-                Open
-              </a>
             </Setting>
           </Card>
         </>

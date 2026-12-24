@@ -18,6 +18,11 @@ function artFor(institution: string): Art {
   return 'plain'
 }
 
+/** The colour a card throws on the surface it lies on. */
+const TINT: Record<Art, string> = { uba: '#d0121e', access: '#f58634', opay: '#1dcf9f', plain: '#7483a6' }
+
+export const cardTint = (a: Pick<Account, 'institution' | 'name'>) => TINT[artFor(a.institution || a.name)]
+
 /** The front of the card for an account. Decorative: the control around it carries the accessible name. */
 export function CardArt({ account }: { account: Pick<Account, 'institution' | 'name' | 'mask' | 'kind'> }) {
   const id = useId()

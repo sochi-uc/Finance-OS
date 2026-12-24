@@ -2,6 +2,8 @@
 **Framework Benchmark:** Apple HIG, Linear & Stripe Design Engineering  
 **Standardized for:** Finance OS Architecture
 
+> Kept as background reading. How Finance OS looks today is described in [ARCHITECTURE.md](ARCHITECTURE.md#frontend).
+
 ---
 
 ## The Core Problem

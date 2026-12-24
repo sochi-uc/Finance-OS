@@ -11,6 +11,10 @@
 - Bank alerts and statements file themselves from Gmail (read-only).
 - Bank card accounts, new sign-in page, and every setting editable in the app.
 
+## v2.2: The wallet ✅
+- Accounts as a stack of bank cards with amounts beside them, on Overview and Money.
+- New layout throughout: top bar and phone tab bar, new type and colour, linkable sections, lists instead of tables on phones.
+
 ## Next
 - **Dividends:** corporate-action calendar and automatic dividend ledger entries.
 - **Passkeys:** WebAuthn sign-in (Identity tables already in place).
