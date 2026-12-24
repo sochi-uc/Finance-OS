@@ -7,7 +7,10 @@ interface Toast {
   id: number
   message: string
   tone: Tone
+  leaving?: boolean
 }
+
+const LEAVE = 200 // the closing transition in motion.css
 
 /** Toast queue: each toast owns its timer; announced politely to screen readers. */
 export function useToasts() {
@@ -17,8 +20,14 @@ export function useToasts() {
 
   const dismiss = useCallback((id: number) => {
     clearTimeout(timers.current.get(id))
-    timers.current.delete(id)
-    setToasts((l) => l.filter((t) => t.id !== id))
+    setToasts((l) => l.map((t) => (t.id === id ? { ...t, leaving: true } : t)))
+    timers.current.set(
+      id,
+      setTimeout(() => {
+        timers.current.delete(id)
+        setToasts((l) => l.filter((t) => t.id !== id))
+      }, LEAVE),
+    )
   }, [])
 
   const push = useCallback(
@@ -42,7 +51,7 @@ export function ToastRegion({ toasts, onDismiss }: { toasts: Toast[]; onDismiss:
   return (
     <div className="toasts" role="status" aria-live="polite">
       {toasts.map((t) => (
-        <div key={t.id} className={`toast toast--${t.tone}`}>
+        <div key={t.id} className={`toast toast--${t.tone}${t.leaving ? ' is-leaving' : ''}`}>
           <Icon name={t.tone === 'error' ? 'alert' : 'check'} size={15} className="toast-icon" />
           <span>{hideIn(t.message)}</span>
           <button type="button" className="toast-x" onClick={() => onDismiss(t.id)} aria-label="Dismiss">

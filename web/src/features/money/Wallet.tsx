@@ -8,6 +8,7 @@ import { BANKING_EVENT } from '../../state/usePortfolio'
 import { CardArt, cardTint } from '../../ui/BankCard'
 import { Money } from '../../ui/Bits'
 import Icon from '../../ui/Icon'
+import { Linger } from '../../ui/motion'
 import { AccountDialog, ImportDialog } from './dialogs'
 import { KIND, amount, fullDate, monthYear, shortDate, signedAmount } from './labels'
 
@@ -77,7 +78,7 @@ export default function Wallet({ accounts, onActivity }: { accounts: Account[] |
           </h2>
           {list.length > 0 && (
             <p className="muted">
-              <Money>{ngn(sum('NGN'))}</Money>
+              <Money intro>{ngn(sum('NGN'))}</Money>
               {sum('USD') !== 0 && (
                 <>
                   {' + '}
@@ -168,8 +169,15 @@ export default function Wallet({ accounts, onActivity }: { accounts: Account[] |
 
       {list.length > 0 && <EmailLine />}
 
-      {dialog?.kind === 'import' && <ImportDialog accounts={list} preselect={dialog.account} onClose={() => setDialog(null)} onDone={changed} />}
-      {dialog?.kind === 'account' && <AccountDialog account={dialog.account} onClose={() => setDialog(null)} onDone={changed} />}
+      <Linger item={dialog}>
+        {(d) =>
+          d.kind === 'import' ? (
+            <ImportDialog accounts={list} preselect={d.account} onClose={() => setDialog(null)} onDone={changed} />
+          ) : (
+            <AccountDialog account={d.account} onClose={() => setDialog(null)} onDone={changed} />
+          )
+        }
+      </Linger>
     </section>
   )
 }

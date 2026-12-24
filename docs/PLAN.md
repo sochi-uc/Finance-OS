@@ -14,6 +14,7 @@
 ## v2.2: The wallet ✅
 - Accounts as a stack of bank cards with amounts beside them, on Overview and Money.
 - New layout throughout: top bar and phone tab bar, new type and colour, linkable sections, lists instead of tables on phones.
+- Hidden amounts are dots, not a blur, and motion throughout: pages, cards, charts, figures, lists, dialogs.
 
 ## Next
 - **Dividends:** corporate-action calendar and automatic dividend ledger entries.

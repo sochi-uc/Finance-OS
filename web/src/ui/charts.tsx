@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { isHidden } from '../lib/privacy'
 import Icon from './Icon'
+import { seen } from './motion'
 
 // Dependency-free SVG charts. Thin 2px lines, gradient area, a scrub crosshair (the signature
 // interaction from brokerage apps), and keyboard support. All colours come from CSS tokens.
@@ -100,12 +101,14 @@ export function AreaChart({
     set(Math.round(Math.min(1, Math.max(0, rel)) * (points.length - 1)))
   }
   const labelEvery = Math.max(1, Math.ceil(points.length / Math.max(2, Math.floor(width / 90))))
+  const drawing = `${points.length} ${points[0]?.label}`
 
   return (
     <div ref={ref} className={`chart chart--${tone}`}>
       <svg
         width={width}
         height={height}
+        ref={seen}
         role="img"
         aria-label={ariaLabel}
         tabIndex={0}
@@ -127,8 +130,9 @@ export function AreaChart({
         {[0.25, 0.5, 0.75].map((f) => (
           <line key={f} className="chart-grid" x1={0} x2={width} y1={pad.t + f * (height - pad.t - pad.b)} y2={pad.t + f * (height - pad.t - pad.b)} />
         ))}
-        {area && <path d={area} fill={`url(#${gid})`} />}
-        {line && <path d={line} className="chart-line" />}
+        {/* Keyed by where it starts and how many points it has: another period draws again, a new price just moves the end. */}
+        {area && <path key={`area ${drawing}`} d={area} fill={`url(#${gid})`} className="chart-area" />}
+        {line && <path key={`line ${drawing}`} d={line} pathLength={1} className="chart-line" />}
         {points.length === 1 && <circle cx={xy[0]![0]} cy={xy[0]![1]} r={4} className="chart-dot" />}
         {points.map((p, i) =>
           (i % labelEvery === 0 && i <= points.length - 1 - labelEvery) || i === points.length - 1 ? (
@@ -156,8 +160,8 @@ export function Sparkline({ series, width = 120, height = 36, tone }: { series: 
   const xy: [number, number][] = series.map((v, i) => [2 + (i / (series.length - 1)) * (width - 4), 3 + (1 - (v - min) / span) * (height - 6)])
   const t = tone ?? (series.at(-1)! >= series[0]! ? 'gain' : 'loss')
   return (
-    <svg width={width} height={height} className={`spark spark--${t}`} aria-hidden="true">
-      <path d={smoothPath(xy)} />
+    <svg ref={seen} width={width} height={height} className={`spark spark--${t}`} aria-hidden="true">
+      <path d={smoothPath(xy)} pathLength={1} />
       <circle cx={xy.at(-1)![0]} cy={xy.at(-1)![1]} r={2.6} />
     </svg>
   )
@@ -167,7 +171,7 @@ export function Sparkline({ series, width = 120, height = 36, tone }: { series: 
 export function RangeBar({ support, resistance, price, pct }: { support: number; resistance: number; price: number; pct: number }) {
   if (!(resistance > support)) return null
   return (
-    <span className="range" role="img" aria-label={`Price at ${pct.toFixed(0)}% of the support-to-resistance range`}>
+    <span ref={seen} className="range" role="img" aria-label={`Price at ${pct.toFixed(0)}% of the support-to-resistance range`}>
       <span className="range-track">
         <span className="range-fill" style={{ inlineSize: `${pct}%` }} />
         <span className="range-dot" style={{ insetInlineStart: `${pct}%` }} title={String(price)} />
@@ -209,6 +213,7 @@ function Bars({ bars, height = 220, format, ariaLabel }: { bars: FlowBar[]; heig
       <svg
         width={width}
         height={height}
+        ref={seen}
         role="img"
         aria-label={ariaLabel}
         tabIndex={0}
@@ -230,7 +235,7 @@ function Bars({ bars, height = 220, format, ariaLabel }: { bars: FlowBar[]; heig
         {bars.map((b, i) => {
           const cx = slot * i + slot / 2
           return (
-            <g key={b.label + i} className={hover != null && hover !== i ? 'is-dim' : undefined}>
+            <g key={b.label + i} className={hover != null && hover !== i ? 'is-dim' : undefined} style={{ '--i': Math.round((i / bars.length) * 12) } as CSSProperties}>
               {hover === i && <rect className="flow-hover" x={slot * i + 1} y={pad.t} width={slot - 2} height={plot} rx={6} />}
               {b.missing ? (
                 <rect className="flow-missing" x={cx - bw} y={pad.t + plot - 18} width={bw * 2} height={18} rx={3} />
@@ -277,8 +282,8 @@ function Bars({ bars, height = 220, format, ariaLabel }: { bars: FlowBar[]; heig
 export function Meter({ value, max, tone = 'accent' }: { value: number; max: number; tone?: 'accent' | 'gain' | 'loss' | 'warn' }) {
   const w = isHidden() ? 0 : max > 0 ? Math.max(2, Math.min(100, (value / max) * 100)) : 0
   return (
-    <span className={`meter meter--${tone}`} aria-hidden="true">
-      <span style={{ inlineSize: `${w}%` }} />
+    <span ref={seen} className={`meter meter--${tone}`} aria-hidden="true">
+      <span style={{ transform: `translateX(${w - 100}%)` }} />
     </span>
   )
 }

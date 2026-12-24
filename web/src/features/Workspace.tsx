@@ -1,11 +1,12 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { User } from '../api/types'
 import { ActionsProvider, type AppActions, type DialogSpec } from '../state/actions'
-import { useHotkeys, useView, type Theme, type View } from '../state/prefs'
+import { MARKET_SECTIONS, MONEY_SECTIONS, SETTINGS_SECTIONS, useHotkeys, useView, type Theme, type View } from '../state/prefs'
 import { useMarket } from '../state/useMarket'
 import { usePortfolio } from '../state/usePortfolio'
 import { Spinner } from '../ui/Bits'
 import Icon, { BrandMark } from '../ui/Icon'
+import { Linger, useLens } from '../ui/motion'
 import { ToastRegion, useToasts } from '../ui/Toasts'
 import CommandPalette from './CommandPalette'
 import { DialogHost } from './dialogs'
@@ -39,6 +40,10 @@ export default function Workspace({ user, onUser, theme, onTheme, privacy, onPri
   const market = useMarket(data?.version)
   const [view, go, section, marketSection, settingsSection, account] = useView()
   const [dialog, setDialog] = useState<DialogSpec | null>(null)
+  const side = useSide(view, view === 'money' ? MONEY_SECTIONS.indexOf(section) : view === 'research' ? MARKET_SECTIONS.indexOf(marketSection) : view === 'settings' ? SETTINGS_SECTIONS.indexOf(settingsSection) : 0)
+  // `!!data`: until the portfolio is here there is no row of links to measure.
+  const nav = useLens<HTMLElement>(`${view} ${!!data}`)
+  const tabbar = useLens<HTMLElement>(`${view} ${!!data}`)
   const [palette, setPalette] = useState(false)
 
   const actions = useMemo<AppActions | null>(() => (data ? { data, market, run, toast: push, open: setDialog } : null), [data, market, run, push])
@@ -88,7 +93,8 @@ export default function Workspace({ user, onUser, theme, onTheme, privacy, onPri
             <span className="bar-page" aria-hidden="true">
               {current?.label ?? 'Settings'}
             </span>
-            <nav className="nav" aria-label="Main">
+            <nav ref={nav} className="nav" aria-label="Main">
+              <span className="lens" aria-hidden="true" />
               {NAV.map((n) => (
                 <a key={n.view} href={`#/${n.view}`} className="nav-link" aria-current={view === n.view ? 'page' : undefined} title={`${n.label} (${n.key})`}>
                   {n.label}
@@ -97,14 +103,15 @@ export default function Workspace({ user, onUser, theme, onTheme, privacy, onPri
             </nav>
             <div className="bar-tools">
               <span className={`live live--${live}`} role="status" title={live === 'live' ? 'Live: changes on your other devices show up here' : live === 'connecting' ? 'Reconnecting…' : 'Offline'}>
-                <span className="live-dot" aria-hidden="true" />
+                {/* A new version of the data is a new dot, and a new dot pings once. */}
+                <span key={data?.version} className="live-dot" aria-hidden="true" />
                 <span className="live-label">{live === 'live' ? 'Live' : live === 'connecting' ? 'Syncing' : 'Offline'}</span>
               </span>
               <button type="button" className="icon-btn" onClick={() => setPalette(true)} aria-label="Search or act (⌘K)" title="Search or act (⌘K)">
                 <Icon name="search" size={19} />
               </button>
               <button type="button" className="icon-btn" onClick={onPrivacy} aria-pressed={privacy} aria-label="Hide amounts (H)" title={privacy ? 'Show amounts (H)' : 'Hide amounts (H)'}>
-                <Icon name={privacy ? 'eyeOff' : 'eye'} size={19} />
+                <Icon key={String(privacy)} name={privacy ? 'eyeOff' : 'eye'} size={19} className="pop" />
               </button>
               <button type="button" className="btn btn--primary bar-trade" onClick={() => setDialog({ kind: 'trade', side: 'buy' })} aria-label="Record a trade (B)">
                 <Icon name="plus" size={16} stroke={2} /> <span>Trade</span>
@@ -116,7 +123,7 @@ export default function Workspace({ user, onUser, theme, onTheme, privacy, onPri
           </div>
         </header>
 
-        <main id="main" className="content" tabIndex={-1}>
+        <main id="main" className="content" tabIndex={-1} style={{ '--side': side } as CSSProperties}>
           {view === 'overview' && <Overview go={go} />}
           {view === 'investments' && <Investments />}
           {view === 'money' && <MoneyView section={section} account={account} go={go} />}
@@ -125,7 +132,8 @@ export default function Workspace({ user, onUser, theme, onTheme, privacy, onPri
           {view === 'settings' && <Settings section={settingsSection} user={user} onUser={onUser} theme={theme} onTheme={onTheme} privacy={privacy} onPrivacy={onPrivacy} onSignOut={onSignOut} />}
         </main>
 
-        <nav className="tabbar" aria-label="Main">
+        <nav ref={tabbar} className="tabbar" aria-label="Main">
+          <span className="lens" aria-hidden="true" />
           {NAV.map((n) => (
             <a key={n.view} href={`#/${n.view}`} className="tab" aria-current={view === n.view ? 'page' : undefined}>
               <Icon name={n.icon} size={23} stroke={view === n.view ? 2 : 1.6} />
@@ -134,10 +142,18 @@ export default function Workspace({ user, onUser, theme, onTheme, privacy, onPri
           ))}
         </nav>
 
-        <DialogHost spec={dialog} onClose={() => setDialog(null)} />
+        <Linger item={dialog}>{(spec) => <DialogHost spec={spec} onClose={() => setDialog(null)} />}</Linger>
         <CommandPalette open={palette} onClose={() => setPalette(false)} go={go} act={setDialog} onPrivacy={onPrivacy} />
         <ToastRegion toasts={toasts} onDismiss={dismiss} />
       </div>
     </ActionsProvider>
   )
+}
+
+/** Which way the next section comes in: 1 from the right, -1 from the left, 0 for another page, which rises instead. */
+function useSide(view: View, step: number) {
+  const last = useRef({ view, step, side: 0 })
+  const was = last.current
+  if (was.view !== view || was.step !== step) last.current = { view, step, side: was.view !== view ? 0 : step > was.step ? 1 : -1 }
+  return last.current.side
 }

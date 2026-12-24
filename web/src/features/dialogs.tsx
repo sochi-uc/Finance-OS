@@ -17,8 +17,7 @@ const n = (s: string) => parseAmount(s)
 const opt = (s: string) => (s.trim() === '' ? undefined : parseAmount(s))
 
 /** Renders whichever dialog is open. */
-export function DialogHost({ spec, onClose }: { spec: DialogSpec | null; onClose: () => void }) {
-  if (!spec) return null
+export function DialogHost({ spec, onClose }: { spec: DialogSpec; onClose: () => void }) {
   const p = { onClose }
   switch (spec.kind) {
     case 'trade':

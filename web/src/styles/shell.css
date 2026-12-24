@@ -70,7 +70,6 @@
 }
 .nav-link[aria-current] {
   color: var(--text);
-  background: var(--fill-2);
   font-weight: 620;
 }
 .bar-tools {
@@ -139,16 +138,10 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr); /* one column that may shrink: a wide child can't stretch the page */
   gap: var(--page-gap);
-  animation: page-in var(--t-med) var(--ease-out);
 }
 .page--narrow {
   max-width: 760px;
   margin: 0 auto;
-}
-@keyframes page-in {
-  from {
-    opacity: 0;
-  }
 }
 .page-head {
   display: flex;
@@ -241,21 +234,9 @@
 .tab-link:hover {
   color: var(--text);
 }
-.tab-link::after {
-  content: '';
-  position: absolute;
-  inset: auto 0 -1px;
-  height: 2px;
-  background: var(--text);
-  transform: scaleX(0);
-  transition: transform var(--t-med) var(--ease-out);
-}
 .tab-link[aria-current] {
   color: var(--text);
   font-weight: 640;
-}
-.tab-link[aria-current]::after {
-  transform: none;
 }
 
 /* The one number a page is about */

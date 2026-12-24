@@ -2,13 +2,13 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { api } from '../api/client'
 import type { Holding } from '../api/types'
 import { money, ngn, ownPct, price, qty, share, signed, tone } from '../lib/format'
-import { isHidden } from '../lib/privacy'
 import { useApp } from '../state/actions'
 import { dayMove } from '../state/dayMove'
 import { Card, Delta, Empty, Money, Segmented } from '../ui/Bits'
-import { Sparkline } from '../ui/charts'
+import { Meter, Sparkline } from '../ui/charts'
 import { Fresh, RefreshButton } from '../ui/Fresh'
 import Icon from '../ui/Icon'
+import { useGlide } from '../ui/motion'
 import { MIN_HISTORY } from './Research'
 
 type Filter = 'all' | 'NGX' | 'US'
@@ -19,6 +19,7 @@ export default function Investments() {
   const { quote } = market
   const [filter, setFilter] = useState<Filter>('all')
   const [sort, setSort] = useState<Sort>('value')
+  const table = useGlide<HTMLTableSectionElement>()
 
   const rows = useMemo(() => {
     const list = data.holdings.filter((h) => filter === 'all' || h.market === filter)
@@ -144,7 +145,7 @@ export default function Investments() {
                   <th scope="col"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody ref={table}>
                 {rows.map((h) => (
                   <tr key={h.ticker}>
                     <th scope="row">
@@ -172,9 +173,7 @@ export default function Investments() {
                     <td className="r">
                       <Money className="strong">{money(h.marketValue, h.currency)}</Money>
                       <span className="weight" title="Share of your investments">
-                        <span className="meter" aria-hidden="true">
-                          <span style={{ inlineSize: isHidden() ? 0 : `${Math.min(100, h.weightPct)}%` }} />
-                        </span>
+                        <Meter value={h.weightPct} max={100} />
                         <span className="num">{share(h.weightPct, 1)}</span>
                       </span>
                     </td>
@@ -267,6 +266,7 @@ function DayCell({ h }: { h: Holding }) {
 /** Phones: value and the day's move on one line, everything else a tap away. Nothing scrolls sideways. */
 function HoldingList({ rows, remove }: { rows: Holding[]; remove: (h: Holding) => void }) {
   const { open } = useApp()
+  const list = useGlide<HTMLDivElement>()
   const fact = (label: string, value: ReactNode) => (
     <div>
       <dt>{label}</dt>
@@ -274,7 +274,7 @@ function HoldingList({ rows, remove }: { rows: Holding[]; remove: (h: Holding) =
     </div>
   )
   return (
-    <div className="holdings-list">
+    <div ref={list} className="holdings-list">
       {rows.map((h) => (
         <details key={h.ticker} className="holding-item">
           <summary>

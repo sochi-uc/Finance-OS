@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { crossfade } from '../ui/motion'
 import { isHidden, setHidden as hideFigures } from '../lib/privacy'
 
 export type Theme = 'system' | 'light' | 'dark'
@@ -24,7 +25,9 @@ function writePref(key: string, value: string) {
 export function useTheme() {
   const [theme, setTheme] = useState<Theme>(() => readPref('fos.theme', THEMES, 'dark'))
   useEffect(() => {
-    document.documentElement.dataset.theme = theme
+    const root = document.documentElement
+    if (!root.dataset.theme) root.dataset.theme = theme
+    else if (root.dataset.theme !== theme) crossfade(() => (root.dataset.theme = theme))
     writePref('fos.theme', theme)
   }, [theme])
   return [theme, setTheme] as const
