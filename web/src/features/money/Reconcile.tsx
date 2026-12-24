@@ -5,6 +5,7 @@ import { useApp } from '../../state/actions'
 import { Card, Money } from '../../ui/Bits'
 import Icon from '../../ui/Icon'
 import { KIND, amount, fullDate, monthYear } from './labels'
+import { hideIn, last4 } from '../../lib/privacy'
 
 /**
  * "Can I trust these numbers?" Checks first (what needs doing), then the cash figure against the
@@ -74,8 +75,8 @@ export default function Reconcile({ report, accounts, onAdd, onEdit, onImport, o
                 <Icon name={c.status === 'ok' ? 'check' : 'alert'} size={15} stroke={2} />
               </span>
               <div>
-                <strong>{c.title}</strong>
-                <p>{c.detail}</p>
+                <strong>{hideIn(c.title)}</strong>
+                <p>{hideIn(c.detail)}</p>
               </div>
               <span className="sr-only">{c.status === 'ok' ? 'Passed' : c.status === 'warn' ? 'Needs a look' : 'Failed'}</span>
             </li>
@@ -120,7 +121,7 @@ export default function Reconcile({ report, accounts, onAdd, onEdit, onImport, o
               <li key={h.id} className="row row--static acct-row">
                 <div className="row-main">
                   <span className="row-title">
-                    {h.name} {a?.mask && <span className="muted small num">•••• {a.mask}</span>}
+                    {h.name} {a?.mask && <span className="muted small num">•••• {last4(a.mask)}</span>}
                   </span>
                   <span className="row-sub">
                     {[h.institution, a ? KIND[a.kind] : null, h.coverageFrom && h.coverageTo ? `${monthYear(h.coverageFrom)} to ${monthYear(h.coverageTo)}` : 'no statements yet']

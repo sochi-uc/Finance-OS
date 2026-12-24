@@ -1176,3 +1176,17 @@ button.row:hover .row-main .row-title {
     grid-template-columns: 1fr;
   }
 }
+
+.chart-hidden {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px dashed var(--hairline-strong);
+  border-radius: var(--r-inner);
+  font-size: var(--t-sm);
+  color: var(--text-3);
+}
+.money-dots {
+  letter-spacing: 0.05em; /* headline figures are set tight, which would run the dots together */
+}

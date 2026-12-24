@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
-import { day, ngn, usd } from '../lib/format'
+import { day, ngn, price, usd } from '../lib/format'
+import { isHidden } from '../lib/privacy'
 import { useApp } from '../state/actions'
 import { Card, Money } from '../ui/Bits'
 import { AreaChart } from '../ui/charts'
@@ -61,15 +62,15 @@ export default function Cash() {
           <div className="stat-row">
             <div>
               <span className="label">{data.settings.autoPrices ? 'Current, updates daily' : 'Current'}</span>
-              <span className="stat-big num">₦{fx.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
+              <span className="stat-big num">{price(fx)}</span>
             </div>
             {v.avgUsdCost > 0 && (
               <div>
                 <span className="label">Your average cost</span>
-                <span className="stat-big num">₦{v.avgUsdCost.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
-                <span className={`muted small tone-${fxVsCost >= 0 ? 'gain' : 'loss'}`}>
+                <span className="stat-big num">{ngn(v.avgUsdCost, true)}</span>
+                {!isHidden() && <span className={`muted small tone-${fxVsCost >= 0 ? 'gain' : 'loss'}`}>
                   {fxVsCost >= 0 ? 'Dollars bought below today’s rate' : 'Rate is below your cost'} ({fxVsCost.toFixed(1)}%)
-                </span>
+                </span>}
               </div>
             )}
           </div>

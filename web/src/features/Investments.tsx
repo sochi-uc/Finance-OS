@@ -1,7 +1,8 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { api } from '../api/client'
 import type { Holding } from '../api/types'
-import { money, ngn, pct, qty, signed, tone } from '../lib/format'
+import { money, ngn, ownPct, price, qty, share, signed, tone } from '../lib/format'
+import { isHidden } from '../lib/privacy'
 import { useApp } from '../state/actions'
 import { dayMove } from '../state/dayMove'
 import { Card, Delta, Empty, Money, Segmented } from '../ui/Bits'
@@ -66,7 +67,7 @@ export default function Investments() {
               <>
                 {', '}
                 <span className={`strong tone-${tone(day.amount)}`}>
-                  <Money>{signed(day.amount, ngn)}</Money> <span className="num">({pct(day.pct)})</span>
+                  <Money>{signed(day.amount, ngn)}</Money> <span className="num">({ownPct(day.pct)})</span>
                 </span>{' '}
                 {day.label === 'Today' ? 'today' : `on ${day.label}`}
               </>
@@ -164,7 +165,7 @@ export default function Investments() {
                         <Trend h={h} />
                       </td>
                     )}
-                    <td className="r num">{money(h.price, h.currency, true)}</td>
+                    <td className="r num">{price(h.price, h.currency)}</td>
                     <td className="r">
                       <DayCell h={h} />
                     </td>
@@ -172,13 +173,13 @@ export default function Investments() {
                       <Money className="strong">{money(h.marketValue, h.currency)}</Money>
                       <span className="weight" title="Share of your investments">
                         <span className="meter" aria-hidden="true">
-                          <span style={{ inlineSize: `${Math.min(100, h.weightPct)}%` }} />
+                          <span style={{ inlineSize: isHidden() ? 0 : `${Math.min(100, h.weightPct)}%` }} />
                         </span>
-                        <span className="num">{h.weightPct.toFixed(1)}%</span>
+                        <span className="num">{share(h.weightPct, 1)}</span>
                       </span>
                     </td>
                     <td className="r">
-                      <Delta value={h.pnlPct} size="sm" />
+                      <Delta value={h.pnlPct} size="sm" own />
                       <Money className={`row-sub tone-${tone(h.pnl)}`}>{signed(h.pnl, (x) => money(x, h.currency))}</Money>
                     </td>
                     <td className="r">
@@ -281,7 +282,7 @@ function HoldingList({ rows, remove }: { rows: Holding[]; remove: (h: Holding) =
             <span className="row-main">
               <span className="row-title">{h.ticker}</span>
               <span className="row-sub">
-                <Money>{qty(h.units)}</Money> at {money(h.price, h.currency, true)}
+                <Money>{qty(h.units)}</Money> at {price(h.price, h.currency)}
               </span>
             </span>
             <span className="row-end">
@@ -297,11 +298,11 @@ function HoldingList({ rows, remove }: { rows: Holding[]; remove: (h: Holding) =
                 'Return',
                 <span className="fact-pair">
                   <Money className={`tone-${tone(h.pnl)}`}>{signed(h.pnl, (x) => money(x, h.currency))}</Money>
-                  <Delta value={h.pnlPct} size="sm" />
+                  <Delta value={h.pnlPct} size="sm" own />
                 </span>,
               )}
               {h.currency === 'USD' && fact('In naira', <Money>{ngn(h.valueNgn)}</Money>)}
-              {fact('Share of portfolio', `${h.weightPct.toFixed(1)}%`)}
+              {fact('Share of portfolio', share(h.weightPct, 1))}
             </dl>
             <div className="holding-actions">
               <button type="button" className="btn btn--primary" onClick={() => open({ kind: 'trade', side: 'buy', holding: h })}>

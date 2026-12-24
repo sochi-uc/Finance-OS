@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { api } from '../api/client'
 import type { BudgetCategory, BudgetLine, Holding, Market, Side, WatchItem } from '../api/types'
-import { money, ngn, parseAmount, qty, typed, usd } from '../lib/format'
+import { money, ngn, parseAmount, price, qty, typed, usd } from '../lib/format'
 import { useApp, useSubmit, type DialogSpec } from '../state/actions'
 import { sessionLabel } from '../state/dayMove'
 import { Delta, Field, Money, Segmented } from '../ui/Bits'
@@ -683,7 +683,7 @@ function WatchDialog({ onClose, item }: P & { item?: WatchItem }) {
 function DossierDialog({ onClose, item }: P & { item: WatchItem }) {
   const { data, market, open, run, toast } = useApp()
   const quote = market.quote(item.ticker)
-  const show = (v: number) => (quote?.market === 'US' ? usd(v) : ngn(v, true))
+  const show = (v: number) => price(v, quote?.market === 'US' ? 'USD' : 'NGN')
   const old = levelsAreOld(item)
   // The exchange's own closes once there are enough of them. Until then the typed series, as long as it still ends near the price.
   const recorded = quote && quote.history.length >= MIN_HISTORY

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { api, ApiError } from '../../api/client'
 import type { Account, Mail, MailBank, MailView } from '../../api/types'
 import { ago, dayTime, ngn } from '../../lib/format'
+import { last4 } from '../../lib/privacy'
 import { useApp } from '../../state/actions'
 import { useAccounts } from '../../state/useMoney'
 import { useMail } from '../../state/useMail'
@@ -374,7 +375,7 @@ function Bank({ bank: b, accounts, attempt }: { bank: MailBank; accounts: Accoun
                 onChange={(v) => void save({ accountId: v || null })}
                 options={[
                   { value: '', label: into && !b.accountId ? `${into.name} (matched by name)` : 'Match by name' },
-                  ...usable.map((a) => ({ value: a.id, label: a.name, hint: a.mask ? `•••• ${a.mask}` : a.institution })),
+                  ...usable.map((a) => ({ value: a.id, label: a.name, hint: a.mask ? `•••• ${last4(a.mask)}` : a.institution })),
                 ]}
               />
             </Field>

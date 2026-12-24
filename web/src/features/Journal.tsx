@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { api } from '../api/client'
 import type { LedgerKind } from '../api/types'
 import { ago, dayTime, money, qty } from '../lib/format'
+import { hideIn } from '../lib/privacy'
 import { useApp } from '../state/actions'
 import { Card, Empty, Money, Segmented } from '../ui/Bits'
 import Icon from '../ui/Icon'
@@ -104,7 +105,7 @@ export default function Journal() {
                       <Icon name="trash" size={14} />
                     </button>
                   </header>
-                  <p>{n.text}</p>
+                  <p>{hideIn(n.text)}</p>
                 </li>
               ))}
             </ul>
@@ -163,7 +164,7 @@ export default function Journal() {
             {data.activity.map((a) => (
               <li key={a.id}>
                 <span className={`tl-dot${a.actor.startsWith('key:') ? ' tl-dot--agent' : ''}`} aria-hidden="true" />
-                <span className="tl-text">{a.summary}</span>
+                <span className="tl-text">{hideIn(a.summary)}</span>
                 <span className="tl-meta">
                   <span className={`pill${a.actor.startsWith('key:') ? ' pill--agent' : ''}`}>{a.actor.replace(/^key:/, '')}</span>
                   {ago(a.at)}

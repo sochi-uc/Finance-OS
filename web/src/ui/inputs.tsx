@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type InputHTMLAttributes, type ReactNode, type Ref } from 'react'
 import { api } from '../api/client'
 import type { Listed, Market } from '../api/types'
-import { ngn, pct, tone, typeAmount } from '../lib/format'
+import { marketTone, pct, price, typeAmount } from '../lib/format'
 import { useApp } from '../state/actions'
 import Icon from './Icon'
 
@@ -306,8 +306,8 @@ export function TickerInput({ value, onChange, onPick, readOnly, ref }: {
               </span>
               {now && (
                 <span className="ticker-opt ticker-opt--end num">
-                  <span>{ngn(now.price, true)}</span>
-                  <span className={`small tone-${tone(now.changePct)}`}>{pct(now.changePct, 1)}</span>
+                  <span>{price(now.price)}</span>
+                  <span className={`small tone-${marketTone(now.changePct)}`}>{pct(now.changePct, 1)}</span>
                 </span>
               )}
             </div>

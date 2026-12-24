@@ -42,7 +42,7 @@ export default function Settings({ section, user, onUser, theme, onTheme, privac
             <Setting title="Theme" note="Auto follows your device.">
               <Segmented label="Theme" value={theme} onChange={onTheme} options={[{ value: 'system', label: 'Auto' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} />
             </Setting>
-            <Setting title="Hide amounts" note="Blurs every amount until you point at it. Shortcut: H">
+            <Setting title="Hide amounts" note="Puts dots in place of your balances, amounts, units, returns and charts. Public prices still show. Shortcut: H">
               <Switch label="Hide amounts" on={privacy} onChange={onPrivacy} />
             </Setting>
           </Card>

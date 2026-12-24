@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { isHidden, setHidden as hideFigures } from '../lib/privacy'
 
 export type Theme = 'system' | 'light' | 'dark'
 const THEMES: Theme[] = ['system', 'light', 'dark']
@@ -29,14 +30,17 @@ export function useTheme() {
   return [theme, setTheme] as const
 }
 
-/** Privacy mode blurs every amount until hovered — for opening a wealth app in public. Remembered per device. */
+/** Hides every figure about your money, for opening the app in public. Remembered per device. */
 export function usePrivacy() {
-  const [hidden, setHidden] = useState(() => readPref('fos.privacy', ['on', 'off'] as const, 'off') === 'on')
-  useEffect(() => {
-    document.documentElement.classList.toggle('privacy', hidden)
-    writePref('fos.privacy', hidden ? 'on' : 'off')
-  }, [hidden])
-  const toggle = useCallback(() => setHidden((h) => !h), [])
+  const [hidden, setHidden] = useState(() => {
+    hideFigures(readPref('fos.privacy', ['on', 'off'] as const, 'off') === 'on')
+    return isHidden()
+  })
+  const toggle = useCallback(() => {
+    hideFigures(!isHidden())
+    setHidden(isHidden())
+    writePref('fos.privacy', isHidden() ? 'on' : 'off')
+  }, [])
   return [hidden, toggle] as const
 }
 

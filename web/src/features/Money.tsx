@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Account, Cashflow, TransactionFilter } from '../api/types'
-import { ngn, usd } from '../lib/format'
+import { ngn, share, usd } from '../lib/format'
+import { hideIn, isHidden, last4 } from '../lib/privacy'
 import { useApp } from '../state/actions'
 import type { Go, MoneySection } from '../state/prefs'
 import { useMoney, windowStart, type Range } from '../state/useMoney'
 import { Card, Empty, Figure, Figures, Money as Amount, Segmented, Spinner, Tabs } from '../ui/Bits'
-import { AreaChart, FlowBars, Meter } from '../ui/charts'
+import { FlowBars, Meter, OwnAreaChart } from '../ui/charts'
 import Icon from '../ui/Icon'
 import Select from '../ui/Select'
 import Budget from './Budget'
@@ -54,7 +55,7 @@ export default function Money({ section: tab, account, go }: { section: MoneySec
 
   const accountOptions = [
     { value: 'all', label: 'All accounts', hint: (accounts?.length ?? 0) > 1 ? `${accounts!.length} accounts` : undefined },
-    ...(accounts ?? []).map((a) => ({ value: a.id, label: a.name, hint: a.mask ? `•••• ${a.mask}` : a.institution })),
+    ...(accounts ?? []).map((a) => ({ value: a.id, label: a.name, hint: a.mask ? `•••• ${last4(a.mask)}` : a.institution })),
   ]
 
   const statementBody = () => {
@@ -244,7 +245,7 @@ function Overview({ flow, onShow }: { flow: Cashflow; onShow: (f: TransactionFil
           label="Kept"
           value={signedAmount(t.net, ccy)}
           tone={t.net < 0 ? 'loss' : undefined}
-          sub={t.in > 0 ? `${t.savingsRatePct.toFixed(0)}% of what came in` : 'no money in yet'}
+          sub={t.in > 0 ? `${share(t.savingsRatePct)} of what came in` : 'no money in yet'}
         />
       </Figures>
 
@@ -257,8 +258,8 @@ function Overview({ flow, onShow }: { flow: Cashflow; onShow: (f: TransactionFil
                   <Icon name={i.tone === 'warn' ? 'alert' : i.tone === 'good' ? 'check' : 'sparkle'} size={16} stroke={1.9} />
                 </span>
                 <div>
-                  <strong>{i.title}</strong>
-                  <p>{i.body}</p>
+                  <strong>{hideIn(i.title)}</strong>
+                  <p>{hideIn(i.body)}</p>
                 </div>
               </li>
             ))}
@@ -300,10 +301,10 @@ function Overview({ flow, onShow }: { flow: Cashflow; onShow: (f: TransactionFil
                   <Meter value={c.amount} max={spendMax} />
                   <span className="cat-amount">
                     <Amount>{f(c.amount)}</Amount>
-                    {c.priorAvg > 0 && c.lastMonth >= 5_000 && c.lastMonth > c.priorAvg * 1.5 ? (
+                    {!isHidden() && c.priorAvg > 0 && c.lastMonth >= 5_000 && c.lastMonth > c.priorAvg * 1.5 ? (
                       <span className="small tone-loss">up last month</span>
                     ) : (
-                      <span className="muted small">{c.sharePct.toFixed(0)}%</span>
+                      <span className="muted small">{share(c.sharePct)}</span>
                     )}
                   </span>
                 </button>
@@ -314,7 +315,7 @@ function Overview({ flow, onShow }: { flow: Cashflow; onShow: (f: TransactionFil
 
         <Card title="Balance" action={balance.length > 0 && <Amount className="muted small">{f(balance.at(-1)!.value)} now</Amount>}>
           {balance.length > 1 ? (
-            <AreaChart points={balance} height={300} ariaLabel="Account balance over time" />
+            <OwnAreaChart points={balance} height={300} ariaLabel="Account balance over time" />
           ) : (
             <p className="muted pad">Import statements with a running balance to see this line.</p>
           )}
@@ -430,9 +431,9 @@ function Weekdays({ values, format }: { values: number[]; format: (v: number) =>
   return (
     <ol className="weekdays" aria-label="Spending by day of the week">
       {DAYS.map((d, i) => (
-        <li key={d} className={i === top && max > 0 ? 'is-top' : undefined} title={`${d}: ${format(values[i] ?? 0)}`}>
+        <li key={d} className={i === top && max > 0 && !isHidden() ? 'is-top' : undefined} title={`${d}: ${format(values[i] ?? 0)}`}>
           <span className="weekday-bar">
-            <span style={{ blockSize: `${max > 0 ? Math.max(4, ((values[i] ?? 0) / max) * 100) : 4}%` }} />
+            <span style={{ blockSize: `${max > 0 && !isHidden() ? Math.max(4, ((values[i] ?? 0) / max) * 100) : 4}%` }} />
           </span>
           <span className="small muted">{d.slice(0, 1)}</span>
           <span className="sr-only">{format(values[i] ?? 0)}</span>

@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react'
 import { api } from '../api/client'
 import type { Dashboard, Holding, NewsItem } from '../api/types'
-import { ago, month, ngn, pct, signed, tone, usd } from '../lib/format'
+import { ago, month, ngn, ownPct, price, share, signed, tone, usd } from '../lib/format'
+import { hideIn, isHidden } from '../lib/privacy'
 import { useApp } from '../state/actions'
 import { dayMove } from '../state/dayMove'
 import type { Go } from '../state/prefs'
 import { useAccounts } from '../state/useMoney'
 import { Card, Delta, Figure, Figures, Money } from '../ui/Bits'
-import { AreaChart, Sparkline } from '../ui/charts'
+import { OwnAreaChart, Sparkline } from '../ui/charts'
 import { Fresh } from '../ui/Fresh'
 import Icon from '../ui/Icon'
 import { NewsList } from '../ui/News'
@@ -47,7 +48,7 @@ export default function Overview({ go }: { go: Go }) {
             day ? (
               <>
                 <span className={`tone-${tone(day.amount)}`}>
-                  <Money>{signed(day.amount, ngn)}</Money> <span className="num">({pct(day.pct)})</span>
+                  <Money>{signed(day.amount, ngn)}</Money> <span className="num">({ownPct(day.pct)})</span>
                 </span>{' '}
                 {day.label}
               </>
@@ -65,7 +66,7 @@ export default function Overview({ go }: { go: Go }) {
           tone={tone(v.unrealizedPnl)}
           sub={
             <>
-              <span className="num">{pct(v.unrealizedPnlPct)}</span> on <Money>{ngn(v.costBasisNgn)}</Money>
+              <span className="num">{ownPct(v.unrealizedPnlPct)}</span> on <Money>{ngn(v.costBasisNgn)}</Money>
             </>
           }
           onClick={() => go('investments')}
@@ -80,7 +81,7 @@ export default function Overview({ go }: { go: Go }) {
           }
           onClick={() => go('money', 'cash')}
         />
-        <Figure label="Savings rate" value={`${data.budgetSummary.savingsRatePct.toFixed(0)}%`} sub="of monthly income, by your plan" onClick={() => go('money', 'budget')} plain />
+        <Figure label="Savings rate" value={share(data.budgetSummary.savingsRatePct)} sub="of monthly income, by your plan" onClick={() => go('money', 'budget')} plain />
       </Figures>
 
       <div className="cols">
@@ -164,7 +165,7 @@ function Activity({ data, go }: { data: Dashboard; go: Go }) {
         {data.activity.slice(0, 5).map((a) => (
           <li key={a.id}>
             <span className={`tl-dot${a.actor.startsWith('key:') ? ' tl-dot--agent' : ''}`} aria-hidden="true" />
-            <span className="tl-text">{a.summary}</span>
+            <span className="tl-text">{hideIn(a.summary)}</span>
             <span className="tl-meta">
               {a.actor.startsWith('key:') && <span className="pill pill--agent">{a.actor.slice(4)}</span>}
               {ago(a.at)}
@@ -199,12 +200,12 @@ function Lead({ data }: { data: Dashboard }) {
         <Money className="lead-value">{ngn(value)}</Money>
         <p className="lead-change">
           <span className={`strong tone-${t}`}>
-            <Money>{signed(change, ngn)}</Money> <span className="num">({pct(changePct)})</span>
+            <Money>{signed(change, ngn)}</Money> <span className="num">({ownPct(changePct)})</span>
           </span>{' '}
           {points.length > 1 ? `since ${points[0]!.label}` : 'tracking starts this month'}
         </p>
         <p className="lead-note">
-          <span className="num">{ngn(data.settings.fxRate, true)}</span> to the dollar
+          <span className="num">{price(data.settings.fxRate)}</span> to the dollar
           {v.liabilities > 0 && (
             <>
               {', after '}
@@ -214,8 +215,8 @@ function Lead({ data }: { data: Dashboard }) {
         </p>
       </div>
       {points.length > 1 ? (
-        <div className="lead-chart reveal">
-          <AreaChart points={points} height={196} tone={t === 'loss' ? 'loss' : 'gain'} onScrub={setScrub} ariaLabel="Net worth by month" />
+        <div className="lead-chart">
+          <OwnAreaChart points={points} height={196} tone={t === 'loss' ? 'loss' : 'gain'} onScrub={setScrub} ariaLabel="Net worth by month" />
         </div>
       ) : (
         <p className="lead-wait">
@@ -234,7 +235,7 @@ function Allocation({ data }: { data: Dashboard }) {
     <Card title="Where your money sits">
       <div className="split" aria-hidden="true">
         {parts.map((a) => (
-          <span key={a.key} style={{ flexGrow: a.pct, background: SLICE_COLORS[a.key] }} />
+          <span key={a.key} style={{ flexGrow: isHidden() ? 1 : a.pct, background: SLICE_COLORS[a.key] }} />
         ))}
       </div>
       <ul className="split-list">
@@ -242,7 +243,7 @@ function Allocation({ data }: { data: Dashboard }) {
           <li key={a.key}>
             <span className="swatch" style={{ background: SLICE_COLORS[a.key] }} />
             <span className="legend-label">{a.label}</span>
-            <span className="legend-pct num">{a.pct.toFixed(1)}%</span>
+            <span className="legend-pct num">{share(a.pct, 1)}</span>
             <Money className="legend-value">{ngn(a.valueNgn)}</Money>
           </li>
         ))}

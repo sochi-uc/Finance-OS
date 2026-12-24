@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react'
+import { last4 } from '../lib/privacy'
 import type { Account } from '../api/types'
 
 // Card fronts drawn in SVG after each bank's real card. The art never carries a card number, expiry or
@@ -84,7 +85,7 @@ function Digits({ mask, x, y, fill }: { mask: string; x: number; y: number; fill
   if (!mask) return null
   return (
     <text x={x} y={y} fill={fill} className="bankcard-digits">
-      •••• {mask}
+      •••• {last4(mask)}
     </text>
   )
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } f
 import { api } from '../../api/client'
 import type { Account, Transaction } from '../../api/types'
 import { ago, ngn, usd } from '../../lib/format'
+import { isHidden, last4 } from '../../lib/privacy'
 import { useMail } from '../../state/useMail'
 import { BANKING_EVENT } from '../../state/usePortfolio'
 import { CardArt, cardTint } from '../../ui/BankCard'
@@ -124,7 +125,7 @@ export default function Wallet({ accounts, onActivity }: { accounts: Account[] |
                         <span className="stack-id">
                           <span className="stack-name">{a.name}</span>
                           <span className="stack-when">{a.balanceAsOf ? fullDate(a.balanceAsOf) : 'No balance yet'}</span>
-                          {a.mask && <span className="sr-only">account ending {a.mask}</span>}
+                          {a.mask && <span className="sr-only">account ending {isHidden() ? 'hidden' : a.mask}</span>}
                         </span>
                         <Money className="stack-amount">{amount(a.balance, a.currency)}</Money>
                       </span>
@@ -138,7 +139,7 @@ export default function Wallet({ accounts, onActivity }: { accounts: Account[] |
                           <span className="stack-when">{a.balanceAsOf ? `Balance on ${fullDate(a.balanceAsOf)}` : 'No balance yet'}</span>
                           <span className="stack-when stack-kind">
                             {KIND[a.kind]}
-                            {a.mask ? ` ending ${a.mask}` : ''}
+                            {a.mask ? ` ending ${last4(a.mask)}` : ''}
                           </span>
                         </div>
                         {actions}

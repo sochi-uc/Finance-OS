@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, useState, type PointerEvent } from 'react'
+import { isHidden } from '../lib/privacy'
+import Icon from './Icon'
 
 // Dependency-free SVG charts. Thin 2px lines, gradient area, a scrub crosshair (the signature
 // interaction from brokerage apps), and keyboard support. All colours come from CSS tokens.
@@ -37,6 +39,20 @@ function smoothPath(pts: [number, number][]): string {
     d += ` C${x0 + h},${y0 + t[i]! * h} ${x1 - h},${y1 - t[i + 1]! * h} ${x1},${y1}`
   }
   return d
+}
+
+/** Takes a chart's place while amounts are hidden: its shape would tell most of the story. */
+function HiddenChart({ height }: { height: number }) {
+  return (
+    <p className="chart-hidden" style={{ blockSize: height }}>
+      <Icon name="eyeOff" size={18} /> Hidden
+    </p>
+  )
+}
+
+/** A line about your own money; `AreaChart` on its own is for public market data. */
+export function OwnAreaChart(props: Parameters<typeof AreaChart>[0]) {
+  return isHidden() ? <HiddenChart height={props.height ?? 200} /> : <AreaChart {...props} />
 }
 
 export interface Point {
@@ -170,9 +186,13 @@ export interface FlowBar {
 /**
  * Money in vs money out per period: paired bars, in first. A period with no data (a missing statement)
  * draws a dashed placeholder instead of two zero bars, so a gap never reads as "spent nothing".
- * Hover, tap or arrow keys show the exact figures; `format` renders them (and respects privacy mode).
+ * Hover, tap or arrow keys show the exact figures; `format` renders them.
  */
-export function FlowBars({ bars, height = 220, format, ariaLabel }: { bars: FlowBar[]; height?: number; format: (v: number) => string; ariaLabel: string }) {
+export function FlowBars(props: Parameters<typeof Bars>[0]) {
+  return isHidden() ? <HiddenChart height={props.height ?? 220} /> : <Bars {...props} />
+}
+
+function Bars({ bars, height = 220, format, ariaLabel }: { bars: FlowBar[]; height?: number; format: (v: number) => string; ariaLabel: string }) {
   const [ref, width] = useWidth<HTMLDivElement>()
   const [hover, setHover] = useState<number | null>(null)
   const pad = { t: 8, b: 24 }
@@ -255,7 +275,7 @@ export function FlowBars({ bars, height = 220, format, ariaLabel }: { bars: Flow
 
 /** A horizontal share bar: the only colour on a row, so the amount next to it stays the thing you read. */
 export function Meter({ value, max, tone = 'accent' }: { value: number; max: number; tone?: 'accent' | 'gain' | 'loss' | 'warn' }) {
-  const w = max > 0 ? Math.max(2, Math.min(100, (value / max) * 100)) : 0
+  const w = isHidden() ? 0 : max > 0 ? Math.max(2, Math.min(100, (value / max) * 100)) : 0
   return (
     <span className={`meter meter--${tone}`} aria-hidden="true">
       <span style={{ inlineSize: `${w}%` }} />

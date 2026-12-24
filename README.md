@@ -23,7 +23,7 @@ ASP.NET Core 10 · React 19 + TypeScript · SQLite · server-sent live sync
 - **Bank email:** connect Gmail read-only and UBA, Access and OPay alerts and statements file themselves, locked PDFs included. Set it up under Settings > Email.
 - **Journal:** notes, the full transaction ledger, and an activity feed showing who did what, including AI agents.
 - **Live sync:** every open tab and device updates within a second (Server-Sent Events).
-- **Privacy mode** (`H`) blurs amounts in public. Press **⌘K** for any page or action.
+- **Privacy mode** (`H`) swaps every balance, amount, unit count, return and chart for dots of one fixed length. The figures leave the page entirely; public market prices stay. Press **⌘K** for any page or action.
 - **Agents and scripts:** per-agent API keys, optionally read-only. See [docs/CLAUDE.md](docs/CLAUDE.md).
 - Installable as a PWA, with a mobile tab bar and bottom-sheet dialogs on phones.
 

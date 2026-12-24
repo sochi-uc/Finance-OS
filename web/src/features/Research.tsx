@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { Quote, WatchItem } from '../api/types'
-import { ngn, num, pct, usd } from '../lib/format'
+import { num, pct, price } from '../lib/format'
 import { useApp } from '../state/actions'
 import type { MarketSection } from '../state/prefs'
 import { Card, Delta, Empty, Segmented, Spinner, Tabs } from '../ui/Bits'
@@ -206,7 +206,7 @@ function Watchlist() {
       {data.watchlist.map((w) => {
         const q = market.quote(w.ticker)
         const old = levelsAreOld(w)
-        const show = (v: number, precise = false) => (q?.market === 'US' ? usd(v) : ngn(v, precise))
+        const show = (v: number, precise = false) => (q?.market === 'US' ? price(v, 'USD') : price(v, 'NGN', precise))
         return (
           <button key={w.ticker} type="button" className="research card" onClick={() => open({ kind: 'dossier', item: w })}>
             <span className="research-top">

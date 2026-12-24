@@ -1,5 +1,5 @@
 import type { AccountKind, Currency, SpendCategory } from '../../api/types'
-import { money } from '../../lib/format'
+import { money, signed } from '../../lib/format'
 
 /** Words a person would use, in the order the category picker shows them. */
 export const CATEGORY: Record<SpendCategory, string> = {
@@ -52,4 +52,4 @@ export const shortDate = (iso: string) => dm.format(local(iso))
 export const monthYear = (iso: string) => my.format(local(iso.length === 7 ? `${iso}-01` : iso))
 
 export const amount = (v: number, ccy: Currency) => money(Math.abs(v), ccy)
-export const signedAmount = (v: number, ccy: Currency) => (v > 0 ? '+' : v < 0 ? '−' : '') + money(Math.abs(v), ccy)
+export const signedAmount = (v: number, ccy: Currency) => signed(v, (x) => money(x, ccy))

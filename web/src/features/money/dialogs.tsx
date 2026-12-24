@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { api, ApiError } from '../../api/client'
 import type { Account, AccountKind, Currency, ImportResult } from '../../api/types'
 import { parseAmount, typed } from '../../lib/format'
+import { last4 } from '../../lib/privacy'
 import { useApp, useSubmit } from '../../state/actions'
 import { Field, Money, Segmented } from '../../ui/Bits'
 import Dialog, { FormDialog } from '../../ui/Dialog'
@@ -222,7 +223,7 @@ export function ImportDialog({ accounts, preselect, onClose, onDone }: { account
     >
       {accounts.length > 1 && (
         <Field label="Account" error={errors.account}>
-          <Select label="Account" value={accountId} onChange={setAccountId} options={accounts.map((a) => ({ value: a.id, label: a.name, hint: a.mask ? `•••• ${a.mask}` : a.institution }))} />
+          <Select label="Account" value={accountId} onChange={setAccountId} options={accounts.map((a) => ({ value: a.id, label: a.name, hint: a.mask ? `•••• ${last4(a.mask)}` : a.institution }))} />
         </Field>
       )}
       <div className={`field${errors.file || tooBig ? ' has-error' : ''}`}>

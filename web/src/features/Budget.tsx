@@ -1,6 +1,7 @@
 import { api } from '../api/client'
 import type { BudgetCategory, BudgetLine } from '../api/types'
-import { ngn } from '../lib/format'
+import { ngn, share } from '../lib/format'
+import { isHidden } from '../lib/privacy'
 import { useApp } from '../state/actions'
 import { Card, Empty, Money } from '../ui/Bits'
 import Icon from '../ui/Icon'
@@ -54,8 +55,8 @@ export default function Budget() {
       ) : (
         <>
           <div className="budget-summary card">
-            <div className="budget-ring" style={{ '--p': Math.min(100, s.savingsRatePct) } as React.CSSProperties}>
-              <span className="budget-ring-value num">{s.savingsRatePct.toFixed(0)}%</span>
+            <div className="budget-ring" style={{ '--p': isHidden() ? 0 : Math.min(100, s.savingsRatePct) } as React.CSSProperties}>
+              <span className="budget-ring-value num">{share(s.savingsRatePct)}</span>
               <span className="label">saved & invested</span>
             </div>
             <div className="budget-flow">
@@ -66,9 +67,9 @@ export default function Budget() {
               <div className="split" role="img" aria-label="Where income goes">
                 {outflows.map((c) => {
                   const v = s[c]
-                  return v > 0 ? <span key={c} style={{ flexGrow: v, background: COLOR[c] }} title={`${c}: ${ngn(v)}`} /> : null
+                  return v > 0 ? <span key={c} style={{ flexGrow: isHidden() ? 1 : v, background: COLOR[c] }} title={`${c}: ${ngn(v)}`} /> : null
                 })}
-                {s.unallocated > 0 && <span className="split-free" style={{ flexGrow: s.unallocated }} title={`Unallocated: ${ngn(s.unallocated)}`} />}
+                {s.unallocated > 0 && !isHidden() && <span className="split-free" style={{ flexGrow: s.unallocated }} title={`Unallocated: ${ngn(s.unallocated)}`} />}
               </div>
               <ul className="legend legend--inline">
                 {outflows.map((c) => (

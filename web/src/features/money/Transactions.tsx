@@ -4,6 +4,7 @@ import type { Currency, SpendCategory, Transaction, TransactionFilter, Transacti
 import { useApp, useSubmit } from '../../state/actions'
 import { Card, Empty, Field, Money, Segmented, Spinner } from '../../ui/Bits'
 import { FormDialog } from '../../ui/Dialog'
+import { tone } from '../../lib/format'
 import Icon from '../../ui/Icon'
 import Select from '../../ui/Select'
 import { CATEGORY, CATEGORY_KEYS, fullDate, signedAmount, amount } from './labels'
@@ -150,7 +151,7 @@ export default function Transactions({ accountId, from, filter, onFilter, stamp,
                         {t.categorySource !== 'rule' && <Icon name="check" size={12} stroke={2.2} />}
                       </button>
                     </td>
-                    <td className={`r nowrap strong${t.amount > 0 ? ' tone-gain' : ''}`}>
+                    <td className={`r nowrap strong${tone(t.amount) === 'gain' ? ' tone-gain' : ''}`}>
                       <Money>{signedAmount(t.amount, currency)}</Money>
                     </td>
                     <td className="r nowrap muted txn-balance">{t.balance == null ? '' : <Money>{f(t.balance)}</Money>}</td>

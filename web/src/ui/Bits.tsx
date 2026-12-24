@@ -1,19 +1,27 @@
 import { type ReactNode } from 'react'
-import { pct, tone } from '../lib/format'
+import { marketTone, ownPct, pct, tone } from '../lib/format'
+import { isHidden } from '../lib/privacy'
 import Icon from './Icon'
 
-/** An amount that blurs in privacy mode. */
+/** Your own amount. The formatters write dots while amounts are hidden; a screen reader hears "hidden". */
 export function Money({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <span className={`money num ${className}`}>{children}</span>
+  if (!isHidden()) return <span className={`money num ${className}`}>{children}</span>
+  // Green or red would say which way it went.
+  return (
+    <span className={`money num ${className.replace(/\btone-\w+/g, '')}`}>
+      <span className="money-dots" aria-hidden="true">{children}</span>
+      <span className="sr-only">hidden</span>
+    </span>
+  )
 }
 
-/** Gain/loss pill: arrow + signed percentage, coloured by sign — never colour alone. */
-export function Delta({ value, suffix, size = 'md' }: { value: number; suffix?: ReactNode; size?: 'sm' | 'md' }) {
-  const t = tone(value)
+/** Gain/loss pill: arrow + signed percentage, coloured by sign, never colour alone. `own` is a return on your money. */
+export function Delta({ value, suffix, size = 'md', own = false }: { value: number; suffix?: ReactNode; size?: 'sm' | 'md'; own?: boolean }) {
+  const t = own ? tone(value) : marketTone(value)
   return (
     <span className={`delta delta--${t} delta--${size}`}>
       {t !== 'flat' && <Icon name={t === 'gain' ? 'arrowUp' : 'arrowDown'} size={size === 'sm' ? 11 : 13} stroke={2.2} />}
-      <span className="num">{pct(value)}</span>
+      <span className="num">{own ? ownPct(value) : pct(value)}</span>
       {suffix}
     </span>
   )

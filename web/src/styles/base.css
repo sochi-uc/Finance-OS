@@ -97,17 +97,6 @@ kbd {
   transform: none;
 }
 
-/* Privacy mode: amounts are blurred until hovered/focused (and hidden from screen-reader-free screenshots). */
-.privacy .money {
-  filter: blur(8px);
-  transition: filter var(--t-fast);
-}
-.privacy .money:hover,
-.privacy .reveal:hover .money,
-.privacy .reveal:focus-within .money {
-  filter: none;
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
