@@ -1,12 +1,19 @@
 import { useMemo, useState } from 'react'
 import { api } from '../api/client'
-import type { Dashboard } from '../api/types'
-import { ago, compact, month, ngn, pct, signed, tone, usd } from '../lib/format'
+import type { Dashboard, Holding, NewsItem } from '../api/types'
+import { ago, month, ngn, ownPct, price, share, signed, tone, usd } from '../lib/format'
+import { hideIn, isHidden } from '../lib/privacy'
 import { useApp } from '../state/actions'
-import type { View } from '../state/prefs'
-import { Card, Delta, Money } from '../ui/Bits'
-import { AreaChart, Donut, type Slice } from '../ui/charts'
+import { dayMove } from '../state/dayMove'
+import type { Go } from '../state/prefs'
+import { useAccounts } from '../state/useMoney'
+import { Card, Delta, Figure, Figures, Money } from '../ui/Bits'
+import { OwnAreaChart, Sparkline } from '../ui/charts'
+import { Fresh } from '../ui/Fresh'
 import Icon from '../ui/Icon'
+import { NewsList } from '../ui/News'
+import Wallet from './money/Wallet'
+import { MIN_HISTORY } from './Research'
 
 const SLICE_COLORS: Record<string, string> = {
   ngx: 'var(--cat-1)',
@@ -15,38 +22,69 @@ const SLICE_COLORS: Record<string, string> = {
   'usd-cash': 'var(--cat-3)',
 }
 
-export default function Overview({ go }: { go: (v: View) => void }) {
-  const { data, open } = useApp()
+export default function Overview({ go }: { go: Go }) {
+  const { data, market, open } = useApp()
+  const accounts = useAccounts()
   const v = data.valuation
+  const day = dayMove(data.holdings, data.settings.fxRate, market.quote)
+  // Your own names first, then Nigeria, then the world. The sort is stable, so each group stays newest first.
+  const rank = (n: NewsItem) => (n.tickers.length > 0 ? 0 : n.region === 'ng' ? 1 : 2)
+  const news = [...(market.news?.items ?? [])].sort((a, b) => rank(a) - rank(b)).slice(0, 6)
   const isEmpty = data.holdings.length === 0 && v.netWorth === 0 && data.budget.length === 0
 
   if (isEmpty) return <Welcome />
 
   return (
     <div className="page">
-      <Hero data={data} />
+      <Lead data={data} />
 
-      <div className="kpis">
-        <Kpi label="Investments" value={ngn(v.investmentsNgn)} sub={<Delta value={v.unrealizedPnlPct} size="sm" />} onClick={() => go('investments')} />
-        <Kpi label="Cash" value={ngn(v.cashNgn)} sub={<span className="muted">{ngn(v.ngnCash)} + {usd(v.usdCash)}</span>} onClick={() => go('cash')} />
-        <Kpi
-          label="Unrealized P&L"
-          value={signed(v.unrealizedPnl, ngn)}
-          valueTone={tone(v.unrealizedPnl)}
-          sub={<span className="muted">on {ngn(v.costBasisNgn)} invested</span>}
+      <Wallet accounts={accounts} onActivity={(id) => go('money', 'activity', id)} />
+
+      <Figures label="At a glance">
+        <Figure
+          label="Investments"
+          value={ngn(v.investmentsNgn)}
+          sub={
+            day ? (
+              <>
+                <span className={`tone-${tone(day.amount)}`}>
+                  <Money>{signed(day.amount, ngn)}</Money> <span className="num">({ownPct(day.pct)})</span>
+                </span>{' '}
+                {day.label}
+              </>
+            ) : (
+              <>
+                <Money>{ngn(v.costBasisNgn)}</Money> put in
+              </>
+            )
+          }
           onClick={() => go('investments')}
         />
-        <Kpi
-          label="Savings rate"
-          value={`${data.budgetSummary.savingsRatePct.toFixed(0)}%`}
-          sub={<span className="muted">of monthly income</span>}
-          onClick={() => go('budget')}
-          plain
+        <Figure
+          label="Gain on shares"
+          value={signed(v.unrealizedPnl, ngn)}
+          tone={tone(v.unrealizedPnl)}
+          sub={
+            <>
+              <span className="num">{ownPct(v.unrealizedPnlPct)}</span> on <Money>{ngn(v.costBasisNgn)}</Money>
+            </>
+          }
+          onClick={() => go('investments')}
         />
-      </div>
+        <Figure
+          label="Cash to invest"
+          value={ngn(v.cashNgn)}
+          sub={
+            <>
+              <Money>{ngn(v.ngnCash)}</Money> + <Money>{usd(v.usdCash)}</Money>
+            </>
+          }
+          onClick={() => go('money', 'cash')}
+        />
+        <Figure label="Savings rate" value={share(data.budgetSummary.savingsRatePct)} sub="of monthly income, by your plan" onClick={() => go('money', 'budget')} plain />
+      </Figures>
 
-      <div className="grid-2">
-        <Allocation data={data} />
+      <div className="cols">
         <Card
           title="Top positions"
           action={
@@ -59,52 +97,88 @@ export default function Overview({ go }: { go: (v: View) => void }) {
             <p className="muted pad">No positions yet.</p>
           ) : (
             <ul className="rows">
-              {data.holdings.slice(0, 5).map((h) => (
+              {data.holdings.slice(0, 8).map((h) => (
                 <li key={h.ticker}>
-                  <button type="button" className="row" onClick={() => open({ kind: 'trade', side: 'buy', holding: h })}>
-                    <span className={`ticker-badge ticker-badge--${h.market.toLowerCase()}`}>{h.ticker.slice(0, 4)}</span>
-                    <span className="row-main">
-                      <span className="row-title">{h.ticker}</span>
-                      <span className="row-sub">{h.name}</span>
-                    </span>
-                    <span className="row-end">
-                      <Money className="row-title">{ngn(h.valueNgn)}</Money>
-                      <Delta value={h.pnlPct} size="sm" />
-                    </span>
-                  </button>
+                  <Position h={h} onOpen={() => open({ kind: 'trade', side: 'buy', holding: h })} />
                 </li>
               ))}
             </ul>
           )}
+          <div className="card-foot">
+            <Fresh feed="ngx" prefix="Prices" />
+          </div>
         </Card>
+        <Allocation data={data} />
+        <Activity data={data} go={go} />
       </div>
 
-      <Card
-        title="Recent activity"
-        action={
-          <button type="button" className="link-btn" onClick={() => go('journal')}>
-            Journal <Icon name="right" size={14} />
-          </button>
-        }
-      >
-        <ul className="timeline">
-          {data.activity.slice(0, 6).map((a) => (
-            <li key={a.id}>
-              <span className={`tl-dot${a.actor.startsWith('key:') ? ' tl-dot--agent' : ''}`} aria-hidden="true" />
-              <span className="tl-text">{a.summary}</span>
-              <span className="tl-meta">
-                {a.actor.startsWith('key:') && <span className="pill pill--agent">{a.actor.slice(4)}</span>}
-                {ago(a.at)}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </Card>
+      {news.length > 0 && (
+        <section className="briefing" aria-labelledby="ov-news">
+          <header className="section-head">
+            <h2 className="section-title" id="ov-news">
+              Latest for you
+            </h2>
+            <button type="button" className="link-btn" onClick={() => go('research', 'news')}>
+              All news <Icon name="right" size={14} />
+            </button>
+          </header>
+          <NewsList items={news} compact />
+          <Fresh feed="news" />
+        </section>
+      )}
     </div>
   )
 }
 
-function Hero({ data }: { data: Dashboard }) {
+/** One position: the name, the shape of its recent closes, and what it is worth now. */
+function Position({ h, onOpen }: { h: Holding; onOpen: () => void }) {
+  const { market } = useApp()
+  const q = market.quote(h.ticker, h.market)
+  return (
+    <button type="button" className="row row--trend" onClick={onOpen}>
+      <span className={`ticker-badge ticker-badge--${h.market.toLowerCase()}`}>{h.ticker.slice(0, 4)}</span>
+      <span className="row-main">
+        <span className="row-title">{h.ticker}</span>
+        <span className="row-sub">{h.name}</span>
+      </span>
+      {q && q.history.length >= MIN_HISTORY && <Sparkline series={q.history} width={96} height={32} />}
+      <span className="row-end">
+        <Money className="row-title">{ngn(h.valueNgn)}</Money>
+        {q ? <Delta value={q.changePct} size="sm" /> : <span className="muted small">typed price</span>}
+      </span>
+    </button>
+  )
+}
+
+/** What changed in the portfolio, and who changed it. */
+function Activity({ data, go }: { data: Dashboard; go: Go }) {
+  return (
+    <Card
+      title="Recent activity"
+      action={
+        <button type="button" className="link-btn" onClick={() => go('journal')}>
+          Journal <Icon name="right" size={14} />
+        </button>
+      }
+    >
+      <ul className="timeline">
+        {data.activity.slice(0, 5).map((a) => (
+          <li key={a.id}>
+            <span className={`tl-dot${a.actor.startsWith('key:') ? ' tl-dot--agent' : ''}`} aria-hidden="true" />
+            <span className="tl-text">{hideIn(a.summary)}</span>
+            <span className="tl-meta">
+              {a.actor.startsWith('key:') && <span className="pill pill--agent">{a.actor.slice(4)}</span>}
+              {ago(a.at)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  )
+}
+
+/** What you are worth, how that moved, and the line that got it here. */
+function Lead({ data }: { data: Dashboard }) {
   const v = data.valuation
   const history = data.netWorthHistory
   const points = useMemo(
@@ -120,97 +194,60 @@ function Hero({ data }: { data: Dashboard }) {
   const t = tone(change)
 
   return (
-    <section className="hero card card--hero">
-      <div className="hero-top">
-        <div>
-          <div className="label">Net worth{shown ? ` · ${shown.label}` : ''}</div>
-          <div className="hero-value num">
-            <Money>{ngn(value)}</Money>
-          </div>
-          <div className={`hero-change hero-change--${t}`}>
-            <Money>{signed(change, ngn)}</Money>
-            <span className="num">({pct(changePct)})</span>
-            <span className="muted">{points.length > 1 ? `since ${points[0]!.label}` : 'tracking starts this month'}</span>
-          </div>
-        </div>
-        <div className="hero-side">
-          <div className="hero-stat">
-            <span className="label">USD rate</span>
-            <span className="num">₦{data.settings.fxRate.toLocaleString()}</span>
-          </div>
+    <section className="lead">
+      <div className="lead-text">
+        <h1 className="lead-label">Net worth{shown ? `, ${shown.label}` : ''}</h1>
+        <Money className="lead-value">{ngn(value)}</Money>
+        <p className="lead-change">
+          <span className={`strong tone-${t}`}>
+            <Money>{signed(change, ngn)}</Money> <span className="num">({ownPct(changePct)})</span>
+          </span>{' '}
+          {points.length > 1 ? `since ${points[0]!.label}` : 'tracking starts this month'}
+        </p>
+        <p className="lead-note">
+          <span className="num">{price(data.settings.fxRate)}</span> to the dollar
           {v.liabilities > 0 && (
-            <div className="hero-stat">
-              <span className="label">Liabilities</span>
-              <Money>{ngn(v.liabilities)}</Money>
-            </div>
+            <>
+              {', after '}
+              <Money>{ngn(v.liabilities)}</Money> owed
+            </>
           )}
-        </div>
+        </p>
       </div>
       {points.length > 1 ? (
-        <div className="reveal">
-          <AreaChart points={points} height={190} tone={t === 'loss' ? 'loss' : 'gain'} onScrub={setScrub} ariaLabel="Net worth by month" />
+        <div className="lead-chart">
+          <OwnAreaChart points={points} height={196} tone={t === 'loss' ? 'loss' : 'gain'} onScrub={setScrub} ariaLabel="Net worth by month" />
         </div>
       ) : (
-        <div className="hero-empty">
+        <p className="lead-wait">
           <Icon name="investments" size={18} />
-          <span>Your net-worth chart builds month by month — a snapshot is saved every time something changes.</span>
-        </div>
+          <span>Your net worth chart builds month by month. A snapshot is saved every time something changes.</span>
+        </p>
       )}
     </section>
   )
 }
 
-function Kpi({
-  label,
-  value,
-  sub,
-  onClick,
-  valueTone,
-  plain,
-}: {
-  label: string
-  value: string
-  sub: React.ReactNode
-  onClick: () => void
-  valueTone?: string
-  plain?: boolean
-}) {
-  return (
-    <button type="button" className="kpi card" onClick={onClick}>
-      <span className="label">{label}</span>
-      {plain ? <span className="kpi-value num">{value}</span> : <Money className={`kpi-value${valueTone ? ` tone-${valueTone}` : ''}`}>{value}</Money>}
-      <span className="kpi-sub">{sub}</span>
-    </button>
-  )
-}
-
+/** Where the money sits: one bar for the whole, then a line for each part. */
 function Allocation({ data }: { data: Dashboard }) {
-  const slices: Slice[] = data.allocation.map((a) => ({ key: a.key, label: a.label, value: a.valueNgn, color: SLICE_COLORS[a.key] ?? 'var(--text-3)' }))
-  const total = slices.reduce((s, x) => s + x.value, 0)
+  const parts = data.allocation.filter((a) => a.valueNgn > 0)
   return (
-    <Card title="Allocation">
-      <div className="alloc">
-        <Donut
-          slices={slices}
-          center={(h) => (
-            <>
-              <span className="label">{h ? h.label : 'Total assets'}</span>
-              <Money className="donut-value">{compact(h ? h.value : total)}</Money>
-              {h && <span className="muted num">{total ? ((h.value / total) * 100).toFixed(1) : 0}%</span>}
-            </>
-          )}
-        />
-        <ul className="legend">
-          {data.allocation.map((a) => (
-            <li key={a.key}>
-              <span className="swatch" style={{ background: SLICE_COLORS[a.key] }} />
-              <span className="legend-label">{a.label}</span>
-              <span className="legend-pct num">{a.pct.toFixed(1)}%</span>
-              <Money className="legend-value">{compact(a.valueNgn)}</Money>
-            </li>
-          ))}
-        </ul>
+    <Card title="Where your money sits">
+      <div className="split" aria-hidden="true">
+        {parts.map((a) => (
+          <span key={a.key} style={{ flexGrow: isHidden() ? 1 : a.pct, background: SLICE_COLORS[a.key] }} />
+        ))}
       </div>
+      <ul className="split-list">
+        {data.allocation.map((a) => (
+          <li key={a.key}>
+            <span className="swatch" style={{ background: SLICE_COLORS[a.key] }} />
+            <span className="legend-label">{a.label}</span>
+            <span className="legend-pct num">{share(a.pct, 1)}</span>
+            <Money className="legend-value">{ngn(a.valueNgn)}</Money>
+          </li>
+        ))}
+      </ul>
     </Card>
   )
 }
@@ -220,12 +257,12 @@ function Welcome() {
   const [busy, setBusy] = useState(false)
   return (
     <div className="page">
-      <section className="welcome card card--hero">
+      <section className="welcome card">
         <span className="welcome-icon" aria-hidden="true">
           <Icon name="sparkle" size={26} />
         </span>
         <h1>Welcome to Finance OS</h1>
-        <p>Your net worth, Naira and dollar positions, budget and research — in one private place. Start with your balances, or explore with sample data.</p>
+        <p>Your net worth, Naira and dollar positions, budget and research in one private place. Start with your balances, or explore with sample data.</p>
         <div className="welcome-actions">
           <button type="button" className="btn btn--primary btn--lg" onClick={() => open({ kind: 'balances' })}>
             Set my balances

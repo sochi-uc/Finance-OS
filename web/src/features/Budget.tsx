@@ -1,6 +1,7 @@
 import { api } from '../api/client'
 import type { BudgetCategory, BudgetLine } from '../api/types'
-import { ngn } from '../lib/format'
+import { ngn, share } from '../lib/format'
+import { isHidden } from '../lib/privacy'
 import { useApp } from '../state/actions'
 import { Card, Empty, Money } from '../ui/Bits'
 import Icon from '../ui/Icon'
@@ -15,6 +16,7 @@ const COLOR: Record<BudgetCategory, string> = {
   invest: 'var(--cat-1)',
 }
 
+/** The Budget section of the Money page: the monthly plan. */
 export default function Budget() {
   const { data, open, run, toast } = useApp()
   const s = data.budgetSummary
@@ -36,19 +38,7 @@ export default function Budget() {
     })
 
   return (
-    <div className="page">
-      <header className="page-head">
-        <div>
-          <h1 className="page-title">Budget</h1>
-          <p className="page-sub">Your monthly plan</p>
-        </div>
-        <div className="page-actions">
-          <button type="button" className="btn btn--primary" onClick={() => open({ kind: 'budget' })}>
-            <Icon name="plus" size={16} stroke={2} /> Add line
-          </button>
-        </div>
-      </header>
-
+    <>
       {data.budget.length === 0 ? (
         <Card>
           <Empty
@@ -65,8 +55,8 @@ export default function Budget() {
       ) : (
         <>
           <div className="budget-summary card">
-            <div className="budget-ring" style={{ '--p': Math.min(100, s.savingsRatePct) } as React.CSSProperties}>
-              <span className="budget-ring-value num">{s.savingsRatePct.toFixed(0)}%</span>
+            <div className="budget-ring" style={{ '--p': isHidden() ? 0 : Math.min(100, s.savingsRatePct) } as React.CSSProperties}>
+              <span className="budget-ring-value num">{share(s.savingsRatePct)}</span>
               <span className="label">saved & invested</span>
             </div>
             <div className="budget-flow">
@@ -74,12 +64,12 @@ export default function Budget() {
                 <span className="label">Income</span>
                 <Money className="stat-big">{ngn(s.income)}</Money>
               </div>
-              <div className="stack" role="img" aria-label="Where income goes">
+              <div className="split" role="img" aria-label="Where income goes">
                 {outflows.map((c) => {
                   const v = s[c]
-                  return v > 0 ? <span key={c} style={{ flexGrow: v, background: COLOR[c] }} title={`${c}: ${ngn(v)}`} /> : null
+                  return v > 0 ? <span key={c} style={{ flexGrow: isHidden() ? 1 : v, background: COLOR[c] }} title={`${c}: ${ngn(v)}`} /> : null
                 })}
-                {s.unallocated > 0 && <span className="stack-free" style={{ flexGrow: s.unallocated }} title={`Unallocated: ${ngn(s.unallocated)}`} />}
+                {s.unallocated > 0 && !isHidden() && <span className="split-free" style={{ flexGrow: s.unallocated }} title={`Unallocated: ${ngn(s.unallocated)}`} />}
               </div>
               <ul className="legend legend--inline">
                 {outflows.map((c) => (
@@ -151,6 +141,6 @@ export default function Budget() {
           </div>
         </>
       )}
-    </div>
+    </>
   )
 }

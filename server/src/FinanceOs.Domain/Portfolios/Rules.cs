@@ -14,6 +14,9 @@ public static partial class Rules
     public const int BudgetMax = 200;
     public const int WatchlistMax = 100;
     public const int SeriesMax = 60;
+    public const int TopicsMax = 8;
+    public const int TopicMax = 40;
+    public const int MutedMax = 40;
 
     public const decimal UnitsMax = 1_000_000_000_000m;
     public const decimal PriceMax = 1_000_000_000m;
@@ -54,6 +57,12 @@ public static partial class Rules
         if (value > max) throw new DomainException(field, "Value is too large.");
         return value;
     }
+
+    /// <summary>Whether an outside price is usable at all; a feed's zero or nonsense is skipped, not an error.</summary>
+    public static bool IsPrice(decimal value) => UnitPrice(value) > 0 && value <= PriceMax;
+
+    /// <summary>Whether text from outside is a ticker this app can hold.</summary>
+    public static bool IsTicker(string value) => TickerPattern().IsMatch(value);
 
     /// <summary>Currency amounts are kept to kobo/cents; units to 8 dp; unit costs to 6 dp.</summary>
     public static decimal Money(decimal v) => decimal.Round(v, 2, MidpointRounding.ToEven);

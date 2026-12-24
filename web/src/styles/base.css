@@ -7,18 +7,19 @@
   margin: 0;
 }
 html {
+  scroll-padding-top: calc(var(--bar-h) + 16px);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
 body {
   font-family: var(--font);
-  font-size: 14px;
-  line-height: 1.45;
+  font-size: var(--t-md);
+  line-height: 1.5;
   color: var(--text);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  min-height: 100dvh;
+  min-height: 100svh;
 }
 button,
 input,
@@ -68,7 +69,6 @@ kbd {
 }
 .num {
   font-variant-numeric: tabular-nums;
-  font-feature-settings: 'tnum', 'ss01';
 }
 .sr-only {
   position: absolute;
@@ -88,24 +88,13 @@ kbd {
   z-index: 100;
   padding: 8px 14px;
   border-radius: var(--r-pill);
-  background: var(--accent);
-  color: #fff;
+  background: var(--text);
+  color: var(--on-ink);
   font-weight: 600;
   transform: translateY(-200%);
 }
 .skip-link:focus {
   transform: none;
-}
-
-/* Privacy mode: amounts are blurred until hovered/focused (and hidden from screen-reader-free screenshots). */
-.privacy .money {
-  filter: blur(8px);
-  transition: filter var(--t-fast);
-}
-.privacy .money:hover,
-.privacy .reveal:hover .money,
-.privacy .reveal:focus-within .money {
-  filter: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

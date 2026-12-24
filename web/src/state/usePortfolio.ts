@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, ApiError } from '../api/client'
 import type { Dashboard } from '../api/types'
+import { MARKET_EVENT } from './useMarket'
+
+/** Window event fired when bank data changes anywhere; one SSE connection serves every view. */
+export const BANKING_EVENT = 'fos:banking'
 
 export type LiveStatus = 'connecting' | 'live' | 'offline'
 
@@ -51,6 +55,10 @@ export function usePortfolio(onError: (message: string) => void) {
       const v = Number((e as MessageEvent<string>).data)
       if (Number.isFinite(v) && v !== version.current) void reload()
     })
+    // Statements imported or re-categorised (here, in another tab, or by an agent): the Money view listens.
+    es.addEventListener('banking', () => window.dispatchEvent(new Event(BANKING_EVENT)))
+    // The server refreshed prices or headlines by itself.
+    es.addEventListener('market', () => window.dispatchEvent(new Event(MARKET_EVENT)))
     es.onerror = () => setLive(es.readyState === EventSource.CLOSED ? 'offline' : 'connecting')
     return () => es.close()
   }, [reload])

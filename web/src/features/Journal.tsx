@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { api } from '../api/client'
 import type { LedgerKind } from '../api/types'
 import { ago, dayTime, money, qty } from '../lib/format'
+import { hideIn } from '../lib/privacy'
 import { useApp } from '../state/actions'
 import { Card, Empty, Money, Segmented } from '../ui/Bits'
 import Icon from '../ui/Icon'
@@ -78,7 +79,7 @@ export default function Journal() {
           </Card>
           {data.notes.length === 0 ? (
             <Card>
-              <Empty icon="journal" title="No notes yet" body="Write down why before you act — future you will thank you." />
+              <Empty icon="journal" title="No notes yet" body="Write down why before you act. You’ll be glad you did." />
             </Card>
           ) : (
             <ul className="notes">
@@ -104,7 +105,7 @@ export default function Journal() {
                       <Icon name="trash" size={14} />
                     </button>
                   </header>
-                  <p>{n.text}</p>
+                  <p>{hideIn(n.text)}</p>
                 </li>
               ))}
             </ul>
@@ -138,10 +139,10 @@ export default function Journal() {
                       <td>
                         <span className={`pill pill--${KIND[l.kind].tone}`}>{KIND[l.kind].label}</span>
                       </td>
-                      <th scope="row" className="strong">{l.ticker ?? '—'}</th>
-                      <td className="r num">{l.units ? qty(l.units) : '—'}</td>
+                      <th scope="row" className="strong">{l.ticker ?? '–'}</th>
+                      <td className="r num">{l.units ? qty(l.units) : '–'}</td>
                       <td className="r">
-                        <Money>{l.amount ? money(l.amount, l.currency, true) : '—'}</Money>
+                        <Money>{l.amount ? money(l.amount, l.currency, true) : '–'}</Money>
                         {l.fee > 0 && <span className="row-sub num">fee {money(l.fee, l.kind === 'fund-usd' ? 'NGN' : l.currency, true)}</span>}
                       </td>
                       <td className="hide-sm muted clamp">{l.note}</td>
@@ -163,7 +164,7 @@ export default function Journal() {
             {data.activity.map((a) => (
               <li key={a.id}>
                 <span className={`tl-dot${a.actor.startsWith('key:') ? ' tl-dot--agent' : ''}`} aria-hidden="true" />
-                <span className="tl-text">{a.summary}</span>
+                <span className="tl-text">{hideIn(a.summary)}</span>
                 <span className="tl-meta">
                   <span className={`pill${a.actor.startsWith('key:') ? ' pill--agent' : ''}`}>{a.actor.replace(/^key:/, '')}</span>
                   {ago(a.at)}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Icon from './Icon'
+import { hideIn } from '../lib/privacy'
 
 type Tone = 'info' | 'success' | 'error'
 interface Toast {
@@ -41,9 +42,9 @@ export function ToastRegion({ toasts, onDismiss }: { toasts: Toast[]; onDismiss:
   return (
     <div className="toasts" role="status" aria-live="polite">
       {toasts.map((t) => (
-        <div key={t.id} className={`toast glass toast--${t.tone}`}>
+        <div key={t.id} className={`toast toast--${t.tone}`}>
           <Icon name={t.tone === 'error' ? 'alert' : 'check'} size={15} className="toast-icon" />
-          <span>{t.message}</span>
+          <span>{hideIn(t.message)}</span>
           <button type="button" className="toast-x" onClick={() => onDismiss(t.id)} aria-label="Dismiss">
             <Icon name="close" size={12} />
           </button>

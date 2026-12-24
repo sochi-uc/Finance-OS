@@ -2,6 +2,8 @@
 **Framework:** Apple Human Interface Guidelines (HIG) & Fluid Interface Model  
 **Standardized for:** Finance OS & Enterprise Financial Engineering
 
+> Kept as background reading. How Finance OS looks today is described in [ARCHITECTURE.md](ARCHITECTURE.md#frontend).
+
 ---
 
 ## The Philosophy

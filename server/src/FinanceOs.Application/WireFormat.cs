@@ -84,7 +84,7 @@ public static class WireFormat
 
         return new DashboardDto(
             p.Version,
-            new SettingsDto(p.FxRate, p.UsdFeeRate),
+            new SettingsDto(p.FxRate, p.UsdFeeRate, p.AutoPrices, p.NewsTopics, p.NewsMuted),
             new ValuationDto(v.NetWorth, v.CashNgn, v.NgnCash, v.UsdCash, v.InvestmentsNgn, v.CostBasisNgn, v.Liabilities,
                 v.UnrealizedPnl, v.UnrealizedPnlPct, v.AvgUsdCost, p.UsdFunded),
             holdings,

@@ -18,7 +18,8 @@ public sealed record ConvertUsdRequest(decimal? Usd, decimal? Rate, string? Note
 
 public sealed record BalancesRequest(decimal? NgnCash, decimal? UsdCash, decimal? Liabilities, string? Note);
 
-public sealed record SettingsRequest(decimal? UsdFeeRate);
+public sealed record SettingsRequest(
+    decimal? UsdFeeRate, bool? AutoPrices, IReadOnlyList<string>? NewsTopics = null, IReadOnlyList<string>? NewsMuted = null);
 
 public sealed record BudgetLineRequest(string? Category, string? Item, decimal? Amount, string? Notes);
 
@@ -45,7 +46,8 @@ public sealed record DashboardDto(
     IReadOnlyList<FxPointDto> FxHistory,
     IReadOnlyList<NetWorthPointDto> NetWorthHistory);
 
-public sealed record SettingsDto(decimal FxRate, decimal UsdFeeRate);
+public sealed record SettingsDto(
+    decimal FxRate, decimal UsdFeeRate, bool AutoPrices, IReadOnlyList<string> NewsTopics, IReadOnlyList<string> NewsMuted);
 
 public sealed record ValuationDto(
     decimal NetWorth, decimal CashNgn, decimal NgnCash, decimal UsdCash, decimal InvestmentsNgn, decimal CostBasisNgn,

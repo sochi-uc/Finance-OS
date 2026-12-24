@@ -1,59 +1,49 @@
 import { useMemo } from 'react'
-import { day, ngn, usd } from '../lib/format'
+import { day, ngn, price, usd } from '../lib/format'
+import { isHidden } from '../lib/privacy'
 import { useApp } from '../state/actions'
 import { Card, Money } from '../ui/Bits'
 import { AreaChart } from '../ui/charts'
 import Icon from '../ui/Icon'
 
+/** Cash held in the portfolio itself: naira and dollar wallets, exchange rate and dollar funding. */
 export default function Cash() {
   const { data, open } = useApp()
   const v = data.valuation
   const fx = data.settings.fxRate
-  const fxPoints = useMemo(() => data.fxHistory.map((q) => ({ label: day(q.at), value: q.rate })), [data.fxHistory])
+  // one point a day: the last rate of that day
+  const fxPoints = useMemo(() => [...new Map(data.fxHistory.map((q) => [day(q.at), q.rate]))].map(([label, value]) => ({ label, value })), [data.fxHistory])
   const fxVsCost = v.avgUsdCost ? ((fx - v.avgUsdCost) / v.avgUsdCost) * 100 : 0
 
   return (
-    <div className="page">
-      <header className="page-head">
-        <div>
-          <h1 className="page-title">Cash</h1>
-          <p className="page-sub">
-            <Money>{ngn(v.cashNgn)}</Money> across Naira and dollars
-          </p>
-        </div>
-        <div className="page-actions">
-          <button type="button" className="btn" onClick={() => open({ kind: 'balances' })}>
-            <Icon name="pencil" size={15} /> Set balances
-          </button>
-        </div>
-      </header>
-
-      <div className="wallets">
-        <article className="wallet wallet--ngn">
-          <div className="wallet-head">
-            <span className="wallet-flag" aria-hidden="true">₦</span>
-            <span className="label">Naira cash</span>
-          </div>
-          <Money className="wallet-value">{ngn(v.ngnCash, true)}</Money>
-          <div className="wallet-actions">
-            <button type="button" className="btn btn--glass" onClick={() => open({ kind: 'fund' })}>
+    <>
+      <div className="purses">
+        <article className="purse card">
+          <span className="purse-sign" aria-hidden="true">
+            ₦
+          </span>
+          <h3 className="label">Naira</h3>
+          <Money className="purse-value">{ngn(v.ngnCash, true)}</Money>
+          <div className="row-actions">
+            <button type="button" className="btn" onClick={() => open({ kind: 'fund' })}>
               <Icon name="swap" size={15} /> Buy dollars
             </button>
           </div>
         </article>
-
-        <article className="wallet wallet--usd">
-          <div className="wallet-head">
-            <span className="wallet-flag" aria-hidden="true">$</span>
-            <span className="label">Dollar wallet</span>
-          </div>
-          <Money className="wallet-value">{usd(v.usdCash)}</Money>
-          <Money className="wallet-sub">≈ {ngn(v.usdCash * fx)}</Money>
-          <div className="wallet-actions">
-            <button type="button" className="btn btn--glass" onClick={() => open({ kind: 'fund' })}>
+        <article className="purse card">
+          <span className="purse-sign" aria-hidden="true">
+            $
+          </span>
+          <h3 className="label">Dollars</h3>
+          <Money className="purse-value">{usd(v.usdCash)}</Money>
+          <p className="muted small">
+            about <Money>{ngn(v.usdCash * fx)}</Money>
+          </p>
+          <div className="row-actions">
+            <button type="button" className="btn" onClick={() => open({ kind: 'fund' })}>
               <Icon name="plus" size={15} /> Add
             </button>
-            <button type="button" className="btn btn--glass" onClick={() => open({ kind: 'convert' })} disabled={v.usdCash <= 0}>
+            <button type="button" className="btn" onClick={() => open({ kind: 'convert' })} disabled={v.usdCash <= 0}>
               <Icon name="swap" size={15} /> To Naira
             </button>
           </div>
@@ -71,16 +61,16 @@ export default function Cash() {
         >
           <div className="stat-row">
             <div>
-              <span className="label">Current</span>
-              <span className="stat-big num">₦{fx.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
+              <span className="label">{data.settings.autoPrices ? 'Current, updates daily' : 'Current'}</span>
+              <span className="stat-big num">{price(fx)}</span>
             </div>
             {v.avgUsdCost > 0 && (
               <div>
                 <span className="label">Your average cost</span>
-                <span className="stat-big num">₦{v.avgUsdCost.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
-                <span className={`muted small tone-${fxVsCost >= 0 ? 'gain' : 'loss'}`}>
+                <span className="stat-big num">{ngn(v.avgUsdCost, true)}</span>
+                {!isHidden() && <span className={`muted small tone-${fxVsCost >= 0 ? 'gain' : 'loss'}`}>
                   {fxVsCost >= 0 ? 'Dollars bought below today’s rate' : 'Rate is below your cost'} ({fxVsCost.toFixed(1)}%)
-                </span>
+                </span>}
               </div>
             )}
           </div>
@@ -122,6 +112,6 @@ export default function Cash() {
           </dl>
         </Card>
       </div>
-    </div>
+    </>
   )
 }

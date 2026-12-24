@@ -3,6 +3,9 @@ namespace FinanceOs.Domain.Portfolios;
 /// <summary>What a command did: a human summary for the activity feed plus any record to append.</summary>
 public sealed record Change(string Summary, LedgerEntry? Ledger = null, FxQuote? Fx = null);
 
+/// <summary>What an automatic refresh changed: how many prices moved, and the new rate if it did.</summary>
+public sealed record MarketUpdate(int PricesMoved, FxQuote? Fx);
+
 /// <summary>A point-in-time valuation, everything converted to NGN at the portfolio FX rate.</summary>
 public sealed record Valuation(
     decimal CashNgn,
@@ -41,6 +44,15 @@ public sealed class Portfolio
     public decimal UsdFeeRate { get; private set; }
     public decimal UsdFunded { get; private set; }
     public decimal NgnSpentOnUsd { get; private set; }
+
+    /// <summary>When on, listed prices and the exchange rate follow the market feeds without anyone typing them.</summary>
+    public bool AutoPrices { get; private set; } = true;
+
+    /// <summary>Extra subjects to look for in the news, besides the owner's own companies.</summary>
+    public List<string> NewsTopics { get; private set; } = [];
+
+    /// <summary>Publishers the owner doesn't want to see.</summary>
+    public List<string> NewsMuted { get; private set; } = [];
 
     public IReadOnlyList<Holding> Holdings => _holdings;
     public IReadOnlyList<BudgetLine> Budget => _budget;
@@ -198,6 +210,70 @@ public sealed class Portfolio
         return new Change($"Prices updated: {string.Join(", ", applied)}");
     }
 
+    /// <summary>
+    /// Marks holdings, research cards and the exchange rate to market from the automatic feeds. Names no feed
+    /// covers keep the price typed for them. Returns null when nothing moved, so quiet refreshes write nothing;
+    /// routine price moves are deliberately left out of the activity feed.
+    /// </summary>
+    public MarketUpdate? ApplyMarket(Func<Holding, decimal?> holdingPrice, Func<WatchItem, decimal?> watchPrice, decimal? fxRate,
+        string fxSource, DateTimeOffset now)
+    {
+        if (!AutoPrices) return null;
+        var moved = 0;
+        foreach (var h in _holdings)
+        {
+            if (holdingPrice(h) is not { } price || !Rules.IsPrice(price) || h.Price == Rules.UnitPrice(price)) continue;
+            h.Reprice(price);
+            moved++;
+        }
+
+        foreach (var w in _watchlist)
+        {
+            if (watchPrice(w) is not { } price || !Rules.IsPrice(price) || w.Price == Rules.UnitPrice(price)) continue;
+            w.Reprice(price);
+            moved++;
+        }
+
+        FxQuote? fx = null;
+        if (fxRate is { } raw && decimal.Round(raw, 2) is var rate and >= Rules.FxMin and <= Rules.FxMax && rate != FxRate)
+        {
+            FxRate = rate;
+            fx = FxQuote.Create(Id, now, rate, Rules.Text(fxSource, Rules.SourceMax, "source"));
+        }
+
+        if (moved == 0 && fx is null) return null;
+        Touch();
+        return new MarketUpdate(moved, fx);
+    }
+
+    public Change SetAutoPrices(bool on)
+    {
+        AutoPrices = on;
+        Touch();
+        return new Change(on ? "Automatic prices turned on" : "Automatic prices turned off");
+    }
+
+    public Change SetNewsTopics(IReadOnlyList<string> topics)
+    {
+        var clean = topics.Select(t => string.Join(' ', (t ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)))
+            .Where(t => t.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (clean.Count > Rules.TopicsMax) throw new DomainException("newsTopics", $"Follow up to {Rules.TopicsMax} topics.");
+        if (clean.Any(t => t.Length is < 4 or > Rules.TopicMax || !t.All(c => char.IsLetterOrDigit(c) || c is ' ' or '&' or '-' or '.')))
+            throw new DomainException("newsTopics", $"A topic is 4 to {Rules.TopicMax} letters or digits.");
+        NewsTopics = clean;
+        Touch();
+        return new Change(clean.Count == 0 ? "News topics cleared" : $"Following news on {string.Join(", ", clean)}");
+    }
+
+    public Change SetNewsMuted(IReadOnlyList<string> sources)
+    {
+        var clean = sources.Select(s => (s ?? string.Empty).Trim()).Where(s => s.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (clean.Count > Rules.MutedMax || clean.Any(s => s.Length > Rules.SourceMax)) throw new DomainException("newsMuted", "That's too many sources to hide.");
+        NewsMuted = clean;
+        Touch();
+        return new Change(clean.Count == 0 ? "Showing every news source" : $"Hiding news from {clean.Count} source{(clean.Count == 1 ? "" : "s")}");
+    }
+
     // ------------------------------------------------------------------ treasury
 
     public Change SetFxRate(decimal rate, string? source, DateTimeOffset now)
@@ -261,6 +337,16 @@ public sealed class Portfolio
         Touch();
         var summary = $"Balances set: {string.Join(", ", parts)}";
         return new Change(summary, LedgerEntry.Create(Id, now, LedgerKind.Adjustment, null, 0, 0, Currency.NGN, 0, 0, note ?? summary));
+    }
+
+    /// <summary>Takes Naira cash from the owner's bank accounts. False when it already agrees, or the accounts are overdrawn overall.</summary>
+    public bool FollowAccounts(decimal total)
+    {
+        total = Rules.Money(total);
+        if (total == NgnCash || total < 0 || total > Rules.AmountMax) return false;
+        NgnCash = total;
+        Touch();
+        return true;
     }
 
     /// <summary>Restores the average-USD-cost tracker (used by the legacy importer).</summary>

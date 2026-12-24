@@ -37,11 +37,11 @@ flowchart LR
 
 | Project | Responsibility | Depends on |
 |---|---|---|
-| `FinanceOs.Domain` | `Portfolio` aggregate (balances, holdings, budget, research), every money rule and limit (`Rules`), append-only records (ledger, FX quotes, activity, notes, snapshots) | nothing |
-| `FinanceOs.Application` | `PortfolioService` command pipeline, wire contracts, allow-list parsing, dashboard read model, sample data, v1 importer | Domain |
-| `FinanceOs.Infrastructure` | EF Core `FinanceDbContext` + Identity, `PortfolioStore`, `ApiKeyService`, `ChangeHub` (SSE fan-out) | Application |
+| `FinanceOs.Domain` | `Portfolio` aggregate (balances, holdings, budget, research), every money rule and limit (`Rules`), append-only records (ledger, FX quotes, activity, notes, snapshots). `Banking/`: `Account`, `BankTransaction`, `StatementImport`, `CategoryRule`, `Categoriser` | nothing |
+| `FinanceOs.Application` | `PortfolioService` command pipeline, wire contracts, allow-list parsing, dashboard read model, sample data, v1 importer. `Banking/`: `BankingService`, `StatementVerifier`, `CashflowAnalyzer`, `Reconciler`. `Markets/`: `MarketBoard`, name matching. `Mail/`: `MailService` (settings, Google sign-in), `MailSync` (one inbox check) | Domain |
+| `FinanceOs.Infrastructure` | EF Core `FinanceDbContext` + Identity, `PortfolioStore`, `BankingStore`, `ApiKeyService`, `ChangeHub` (SSE fan-out). `Statements/`: PDF (UBA layout, generic table layout) and CSV readers. `Markets/`: price, index, rate and news sources plus their worker. `Mail/`: Gmail client, bank email parsers, secret sealing and their worker. `Operations/`: backups, health checks and the outbound network guard | Application |
 | `FinanceOs.Api` | Host, endpoints, auth schemes and policies, security middleware, static SPA | Infrastructure |
-| `FinanceOs.Tests` | Domain money rules + HTTP-level security/behaviour tests (36) | Api |
+| `FinanceOs.Tests` | Domain money rules, statement and email parsing, market feeds, cashflow analysis, HTTP-level security/behaviour tests (206) | Api |
 
 ## The command pipeline
 
@@ -76,7 +76,51 @@ Because every mutation returns the full dashboard, the client never computes bal
 
 - **Aggregate** (loaded whole, small): `Portfolios`, `Holdings`, `BudgetLines`, `Watchlist`.
 - **Append-only history** (written alongside, read with limits): `Ledger`, `Activity`, `Notes`, `FxQuotes`, `NetWorthSnapshots` (one row per month, overwritten within the month).
+- **Money**: `Accounts` (one small aggregate each, referenced by portfolio id, last 4 digits only), `BankTransactions` (append-only, unique per account by a fingerprint of date, amount, balance and narration), `StatementImports` (audit record of each upload and whether it added up), `CategoryRules` (payees the owner taught).
 - **Security**: `AspNet*` Identity tables, `ApiKeys` (SHA-256 hash and prefix only).
+
+## Money: from statement to insight
+
+```mermaid
+flowchart LR
+  U[Upload PDF or CSV + password] --> G{Bulkhead: 2 imports at once}
+  G --> R[Reader picks itself by file type<br/>UBA PDF via word coordinates, CSV by header names]
+  R -->|ParsedStatement, bank-neutral| V[StatementVerifier<br/>running balance chain, totals, opening + in - out = closing]
+  V --> C[Categoriser<br/>taught payees, then own transfers, then built-in rules]
+  C --> D[Fingerprint dedupe<br/>re-importing is safe]
+  D --> S[(BankTransactions + StatementImport)]
+  S --> A[CashflowAnalyzer: months, categories, recurring, fees, insights]
+  S --> Q[Reconciler: missing months, balance gaps, cash vs accounts]
+```
+
+- The readers are an anti-corruption layer: bank formats stop at `ParsedStatement`, so a new bank is one new `IStatementReader`.
+- A statement that doesn't add up is still saved, flagged `Verified = false`, and listed under Reconcile with the reasons.
+- A password typed with an upload opens the PDF in memory once. It is never stored or logged.
+- Limits: 10 MB per file, 20 s parse timeout, 120 pages, 5,000 lines, a 1 s safety timeout per regex on input capped at 600 characters.
+- Changing a category with "always" writes a `CategoryRule` and re-files that payee's earlier lines. Manual choices are never overwritten by rules.
+- Writes publish an SSE `banking` event; the Money view refetches.
+
+## Automatic data
+
+Two background workers run inside the API process:
+
+```mermaid
+flowchart LR
+  F[NGX · CNBC · ExchangeRate-API · news feeds] --> M[MarketWorker<br/>own interval and back-off per feed]
+  M --> Q[(Quotes, closes, headlines)]
+  M -->|if automatic prices are on| P[Portfolio prices and dollar rate]
+  G[Gmail, read-only] --> W[MailWorker, every 5 min]
+  W --> T{Fixed sender and<br/>signed by the bank?}
+  T -->|alert| A[Transaction + balance]
+  T -->|statement PDF| B[BankingService import<br/>replaces the alerts it covers]
+  A --> C[Naira cash follows the accounts, if switched on]
+  B --> C
+```
+
+- NGX refreshes every 10 min and US prices every 5 min while their market trades, every 2 h otherwise. News runs every 15 min, the searches for followed companies hourly.
+- A failed feed backs off up to an hour and keeps its last good data, dated. Feeds don't block each other.
+- Each email is recorded by id, so a check never files the same one twice. An alert and its later statement line become one transaction.
+- What the workers may reach, and what the outside learns, is listed in [SECURITY.md](SECURITY.md#outbound-connections).
 
 ## Real-time sync
 
@@ -91,14 +135,18 @@ Because every mutation returns the full dashboard, the client never computes bal
 ```
 web/src
 ├── api/          client.ts (fetch + CSRF header + ProblemDetails) · types.ts (mirrors Contracts.cs)
-├── state/        usePortfolio (server-authoritative + SSE) · actions (dialog bus, form errors) · prefs (theme, privacy, routing, hotkeys)
-├── features/     Overview · Investments · Cash · Budget · Research · Journal · Settings · dialogs · CommandPalette · Workspace · AuthScreen
-├── ui/           Icon/BrandMark · Dialog/FormDialog (native <dialog>) · Select (glass listbox) · charts (Area, Donut, Sparkline, Range) · Toasts · Bits
-└── styles/       tokens (light-dark()) · base · app
+├── state/        usePortfolio (server-authoritative + SSE) · useMoney · useMarket · useMail · actions (dialog bus, form errors) · prefs (theme, privacy, routing, hotkeys)
+├── features/     Overview · Investments · Cash · Money (+ money/: Wallet, Transactions, Reconcile, dialogs, labels) · Budget · Research · Journal · Settings (+ settings/: BankEmail, MarketSettings, Security, Data) · dialogs · CommandPalette · Workspace · AuthScreen
+├── ui/           BankCard · News · inputs (AmountInput, TickerInput, SecretInput, FileDrop, Switch) · Icon/BrandMark · Dialog/FormDialog (native <dialog>) · Select (listbox) · charts (Area, Donut, Sparkline, Range, FlowBars, Meter) · Toasts · Bits
+└── styles/       tokens (light-dark()) · base · parts (buttons, cards, rows) · shell (bars, page layout) · wallet · pages · forms-settings
 ```
+
+- **Look:** the bank cards are the only loud colour. Everything else is ink on a quiet surface, blue only for links, focus and charts. One typeface, Bricolage Grotesque (OFL, served by the app itself), chosen because it has a real ₦.
+- **Navigation:** a top bar on wide screens and a tab bar on phones. Sections inside a page are links (`#/money/activity/<account>`), so the back button and bookmarks work.
+- **The wallet** (`money/Wallet.tsx`, `styles/wallet.css`): cards lie in a stack of constant height and only transforms move, so opening one never shifts the page and can be interrupted halfway. Arrow keys walk through the cards.
 
 ## Upgrade path
 
 - **Postgres:** swap `UseSqlite` for `UseNpgsql` and regenerate migrations.
-- **Market data:** add an `IPriceFeed` in Infrastructure plus a `BackgroundService` that calls `UpdatePrices`.
+- **Another bank:** add its addresses to `Banks.cs` and a parser to `BankMailReader`. A new PDF layout goes beside `TablePdfLayout`.
 - **Passkeys:** ASP.NET Identity in .NET 10 ships WebAuthn passkey support (the `AspNetUserPasskeys` table already exists).

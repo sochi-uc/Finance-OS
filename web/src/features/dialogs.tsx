@@ -1,13 +1,16 @@
 import { useMemo, useRef, useState } from 'react'
 import { api } from '../api/client'
 import type { BudgetCategory, BudgetLine, Holding, Market, Side, WatchItem } from '../api/types'
-import { money, ngn, parseAmount, qty, usd } from '../lib/format'
+import { money, ngn, parseAmount, price, qty, typed, usd } from '../lib/format'
 import { useApp, useSubmit, type DialogSpec } from '../state/actions'
-import { Field, Money, Segmented } from '../ui/Bits'
+import { sessionLabel } from '../state/dayMove'
+import { Delta, Field, Money, Segmented } from '../ui/Bits'
 import { RangeBar, Sparkline } from '../ui/charts'
 import Dialog, { FormDialog } from '../ui/Dialog'
 import Icon from '../ui/Icon'
+import { AmountInput, TickerInput, type Pick } from '../ui/inputs'
 import Select from '../ui/Select'
+import { MIN_HISTORY, levelsAreOld } from './Research'
 
 const isNum = (s: string) => Number.isFinite(parseAmount(s))
 const n = (s: string) => parseAmount(s)
@@ -55,7 +58,7 @@ function TradeDialog({ onClose, side: initialSide, holding, ticker: presetTicker
   const [ticker, setTicker] = useState(holding?.ticker ?? presetTicker ?? '')
   const [market, setMarket] = useState<Market>(holding?.market ?? 'NGX')
   const [units, setUnits] = useState('')
-  const [price, setPrice] = useState(holding ? String(holding.price) : '')
+  const [price, setPrice] = useState(holding ? typed(holding.price) : '')
   const [settle, setSettle] = useState(true)
   const [note, setNote] = useState('')
   const { busy, errors, submit } = useSubmit()
@@ -68,6 +71,15 @@ function TradeDialog({ onClose, side: initialSide, holding, ticker: presetTicker
   const fee = ccy === 'USD' ? gross * data.settings.usdFeeRate : 0
   const total = side === 'buy' ? gross + fee : gross - fee
   const available = ccy === 'USD' ? data.valuation.usdCash : data.valuation.ngnCash
+  const pick = (p: Pick) => {
+    setTicker(p.ticker)
+    setMarket(p.market)
+    setPrice(typed(p.price))
+  }
+  const each = isNum(price) && n(price) > 0 ? n(price) * (side === 'buy' && ccy === 'USD' ? 1 + data.settings.usdFeeRate : 1) : 0
+  const most = side === 'sell' ? (known?.units ?? 0) : each > 0 ? available / each : 0
+  // Shares trade whole in Lagos; US brokers sell fractions.
+  const part = (share: number) => setUnits(typed(mkt === 'NGX' ? Math.floor(most * share) : Math.floor(most * share * 1e4) / 1e4))
   const short = side === 'buy' && (ccy === 'USD' || settle) && total > available
   const can = ticker.trim() !== '' && isNum(units) && n(units) > 0 && isNum(price) && n(price) > 0
 
@@ -106,7 +118,7 @@ function TradeDialog({ onClose, side: initialSide, holding, ticker: presetTicker
       />
       <div className="form-row">
         <Field label="Ticker" error={errors.ticker}>
-          <input ref={first} className="input input--caps" value={ticker} onChange={(e) => setTicker(e.target.value)} maxLength={15} placeholder="UCAP" autoComplete="off" />
+          <TickerInput ref={first} value={ticker} onChange={setTicker} onPick={pick} />
         </Field>
         <Field label="Market" error={errors.market}>
           {known ? (
@@ -126,12 +138,22 @@ function TradeDialog({ onClose, side: initialSide, holding, ticker: presetTicker
       </div>
       <div className="form-row">
         <Field label="Units" error={errors.units}>
-          <input className="input num" inputMode="decimal" value={units} onChange={(e) => setUnits(e.target.value)} placeholder="0" />
+          <AmountInput value={units} onChange={setUnits} placeholder="0" />
         </Field>
-        <Field label={`Price (${ccy})`} error={errors.price}>
-          <input className="input num" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0.00" />
+        <Field label="Price each" error={errors.price}>
+          <AmountInput sign={ccy === 'USD' ? '$' : '₦'} value={price} onChange={setPrice} placeholder="0.00" />
         </Field>
       </div>
+      {most > 0 && (
+        <div className="chips" role="group" aria-label={side === 'sell' ? 'Sell part of what you hold' : 'Spend part of your cash'}>
+          {[0.25, 0.5, 0.75, 1].map((share) => (
+            <button key={share} type="button" className="chip-btn" onClick={() => part(share)}>
+              {share === 1 ? (side === 'sell' ? 'All' : 'Max') : `${share * 100}%`}
+            </button>
+          ))}
+          <span className="muted small">{side === 'sell' ? 'of what you hold' : 'of your cash'}</span>
+        </div>
+      )}
       {ccy === 'NGN' && (
         <label className="check">
           <input type="checkbox" checked={settle} onChange={(e) => setSettle(e.target.checked)} />
@@ -170,20 +192,27 @@ function HoldingDialog({ onClose, holding }: P & { holding?: Holding }) {
   const [ticker, setTicker] = useState(holding?.ticker ?? '')
   const [name, setName] = useState(holding?.name ?? '')
   const [market, setMarket] = useState<Market>(holding?.market ?? 'NGX')
-  const [units, setUnits] = useState(holding ? String(holding.units) : '')
-  const [avg, setAvg] = useState(holding ? String(holding.avgCost) : '')
-  const [price, setPrice] = useState(holding ? String(holding.price) : '')
+  const [units, setUnits] = useState(holding ? typed(holding.units) : '')
+  const [avg, setAvg] = useState(holding ? typed(holding.avgCost) : '')
+  const [price, setPrice] = useState(holding ? typed(holding.price) : '')
   const [strategy, setStrategy] = useState(holding?.strategy ?? '')
   const { busy, errors, submit } = useSubmit()
   const first = useRef<HTMLInputElement>(null)
+  const ccy = market === 'US' ? 'USD' : 'NGN'
   const can = ticker.trim() !== '' && isNum(units) && isNum(avg)
+  const pick = (p: Pick) => {
+    setTicker(p.ticker)
+    setMarket(p.market)
+    setPrice(typed(p.price))
+    if (p.name) setName(p.name)
+  }
 
   return (
     <FormDialog
       open
       onClose={onClose}
       title={holding ? `Edit ${holding.ticker}` : 'Add a position'}
-      subtitle="Sets the position directly — use Buy/Sell to record trades that move cash."
+      subtitle="Sets what you hold directly. To record a trade that moves cash, use Buy or Sell."
       submitLabel="Save"
       busy={busy}
       canSubmit={can}
@@ -204,7 +233,7 @@ function HoldingDialog({ onClose, holding }: P & { holding?: Holding }) {
     >
       <div className="form-row">
         <Field label="Ticker" error={errors.ticker}>
-          <input ref={first} className="input input--caps" value={ticker} onChange={(e) => setTicker(e.target.value)} readOnly={!!holding} maxLength={15} />
+          <TickerInput ref={first} value={ticker} onChange={setTicker} onPick={pick} readOnly={!!holding} />
         </Field>
         <Field label="Market" error={errors.market}>
           <Select label="Market" value={market} onChange={setMarket} options={[{ value: 'NGX', label: 'NGX', hint: 'Naira' }, { value: 'US', label: 'US', hint: 'Dollar' }]} />
@@ -215,13 +244,13 @@ function HoldingDialog({ onClose, holding }: P & { holding?: Holding }) {
       </Field>
       <div className="form-row form-row--3">
         <Field label="Units" error={errors.units}>
-          <input className="input num" inputMode="decimal" value={units} onChange={(e) => setUnits(e.target.value)} />
+          <AmountInput value={units} onChange={setUnits} />
         </Field>
         <Field label="Avg cost" error={errors.avgCost}>
-          <input className="input num" inputMode="decimal" value={avg} onChange={(e) => setAvg(e.target.value)} />
+          <AmountInput sign={ccy === 'USD' ? '$' : '₦'} value={avg} onChange={setAvg} />
         </Field>
         <Field label="Last price" error={errors.price}>
-          <input className="input num" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="= avg" />
+          <AmountInput sign={ccy === 'USD' ? '$' : '₦'} value={price} onChange={setPrice} placeholder="= avg" />
         </Field>
       </div>
       <Field label="Strategy" error={errors.strategy} hint="One line on why you own it.">
@@ -233,7 +262,7 @@ function HoldingDialog({ onClose, holding }: P & { holding?: Holding }) {
 
 function PricesDialog({ onClose }: P) {
   const { data, run, toast } = useApp()
-  const [prices, setPrices] = useState<Record<string, string>>(() => Object.fromEntries(data.holdings.map((h) => [h.ticker, String(h.price)])))
+  const [prices, setPrices] = useState<Record<string, string>>(() => Object.fromEntries(data.holdings.map((h) => [h.ticker, typed(h.price)])))
   const { busy, errors, submit } = useSubmit()
   const changed = Object.entries(prices).filter(([t, v]) => isNum(v) && n(v) !== data.holdings.find((h) => h.ticker === t)?.price)
 
@@ -242,7 +271,7 @@ function PricesDialog({ onClose }: P) {
       open
       onClose={onClose}
       title="Update prices"
-      subtitle="Mark positions to market. Only changed prices are sent."
+      subtitle={data.settings.autoPrices ? 'Listed names follow the exchange by themselves, so a price typed here for one of them is replaced at the next update.' : 'Mark positions to market. Only changed prices are sent.'}
       submitLabel={changed.length ? `Update ${changed.length}` : 'Update'}
       busy={busy}
       canSubmit={changed.length > 0}
@@ -262,8 +291,7 @@ function PricesDialog({ onClose }: P) {
         {data.holdings.map((h) => (
           <label key={h.ticker} className="price-row">
             <span className="price-ticker">{h.ticker}</span>
-            <span className="price-ccy">{h.currency === 'USD' ? '$' : '₦'}</span>
-            <input className="input num" inputMode="decimal" value={prices[h.ticker] ?? ''} onChange={(e) => setPrices((p) => ({ ...p, [h.ticker]: e.target.value }))} aria-label={`${h.ticker} price`} />
+            <AmountInput sign={h.currency === 'USD' ? '$' : '₦'} value={prices[h.ticker] ?? ''} onChange={(v) => setPrices((p) => ({ ...p, [h.ticker]: v }))} aria-label={`${h.ticker} price`} />
           </label>
         ))}
       </div>
@@ -276,7 +304,7 @@ function PricesDialog({ onClose }: P) {
 function FundDialog({ onClose }: P) {
   const { data, run, toast } = useApp()
   const [amount, setAmount] = useState('')
-  const [rate, setRate] = useState(String(data.settings.fxRate))
+  const [rate, setRate] = useState(typed(data.settings.fxRate))
   const [fee, setFee] = useState('')
   const [historical, setHistorical] = useState(false)
   const { busy, errors, submit } = useSubmit()
@@ -304,20 +332,20 @@ function FundDialog({ onClose }: P) {
         })
       }
     >
-      <Field label="Amount (USD)" error={errors.usd}>
-        <input ref={first} className="input input--xl num" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="$0" />
+      <Field label="Dollars" error={errors.usd}>
+        <AmountInput ref={first} big sign="$" value={amount} onChange={setAmount} placeholder="0" />
       </Field>
       <div className="form-row">
-        <Field label="Rate (₦ per $)" error={errors.rate}>
-          <input className="input num" inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} />
+        <Field label="Naira per dollar" error={errors.rate}>
+          <AmountInput sign="₦" value={rate} onChange={setRate} />
         </Field>
-        <Field label="Fee (₦)" error={errors.feeNgn}>
-          <input className="input num" inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} placeholder="0" />
+        <Field label="Fee" error={errors.feeNgn}>
+          <AmountInput sign="₦" value={fee} onChange={setFee} placeholder="0" />
         </Field>
       </div>
       <label className="check">
         <input type="checkbox" checked={historical} onChange={(e) => setHistorical(e.target.checked)} />
-        <span>Past funding — only update my average cost, don't move balances</span>
+        <span>This already happened: update my average cost, leave balances alone</span>
       </label>
       <div className="summary">
         <div>
@@ -338,7 +366,7 @@ function FundDialog({ onClose }: P) {
 function ConvertDialog({ onClose }: P) {
   const { data, run, toast } = useApp()
   const [amount, setAmount] = useState('')
-  const [rate, setRate] = useState(String(data.settings.fxRate))
+  const [rate, setRate] = useState(typed(data.settings.fxRate))
   const { busy, errors, submit } = useSubmit()
   const first = useRef<HTMLInputElement>(null)
   const ngnOut = (isNum(amount) ? n(amount) : 0) * (isNum(rate) ? n(rate) : 0)
@@ -364,16 +392,16 @@ function ConvertDialog({ onClose }: P) {
         })
       }
     >
-      <Field label="Amount (USD)" error={errors.usd}>
+      <Field label="Dollars" error={errors.usd}>
         <div className="input-with-action">
-          <input ref={first} className="input input--xl num" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="$0" />
-          <button type="button" className="chip-btn" onClick={() => setAmount(String(data.valuation.usdCash))}>
+          <AmountInput ref={first} big sign="$" value={amount} onChange={setAmount} placeholder="0" />
+          <button type="button" className="chip-btn" onClick={() => setAmount(typed(data.valuation.usdCash))}>
             Max
           </button>
         </div>
       </Field>
-      <Field label="Rate (₦ per $)" error={errors.rate}>
-        <input className="input num" inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} />
+      <Field label="Naira per dollar" error={errors.rate}>
+        <AmountInput sign="₦" value={rate} onChange={setRate} />
       </Field>
       <div className="summary">
         <div>
@@ -387,7 +415,7 @@ function ConvertDialog({ onClose }: P) {
 
 function FxDialog({ onClose }: P) {
   const { data, run, toast } = useApp()
-  const [rate, setRate] = useState(String(data.settings.fxRate))
+  const [rate, setRate] = useState(typed(data.settings.fxRate))
   const [source, setSource] = useState('')
   const { busy, errors, submit } = useSubmit()
   const first = useRef<HTMLInputElement>(null)
@@ -413,8 +441,8 @@ function FxDialog({ onClose }: P) {
         })
       }
     >
-      <Field label="₦ per $1" error={errors.rate}>
-        <input ref={first} className="input input--xl num" inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} />
+      <Field label="Naira per dollar" error={errors.rate}>
+        <AmountInput ref={first} big sign="₦" value={rate} onChange={setRate} />
       </Field>
       <Field label="Source" hint="e.g. parallel market, CBN, bank" error={errors.source}>
         <input className="input" value={source} onChange={(e) => setSource(e.target.value)} maxLength={60} />
@@ -426,9 +454,9 @@ function FxDialog({ onClose }: P) {
 function BalancesDialog({ onClose }: P) {
   const { data, run, toast } = useApp()
   const v = data.valuation
-  const [ngnCash, setNgnCash] = useState(String(v.ngnCash))
-  const [usdCash, setUsdCash] = useState(String(v.usdCash))
-  const [liab, setLiab] = useState(String(v.liabilities))
+  const [ngnCash, setNgnCash] = useState(typed(v.ngnCash))
+  const [usdCash, setUsdCash] = useState(typed(v.usdCash))
+  const [liab, setLiab] = useState(typed(v.liabilities))
   const { busy, errors, submit } = useSubmit()
   const first = useRef<HTMLInputElement>(null)
   return (
@@ -452,14 +480,14 @@ function BalancesDialog({ onClose }: P) {
         })
       }
     >
-      <Field label="Naira cash (₦)" error={errors.ngnCash}>
-        <input ref={first} className="input num" inputMode="decimal" value={ngnCash} onChange={(e) => setNgnCash(e.target.value)} />
+      <Field label="Naira cash" error={errors.ngnCash}>
+        <AmountInput ref={first} sign="₦" value={ngnCash} onChange={setNgnCash} />
       </Field>
-      <Field label="Dollar wallet ($)" error={errors.usdCash}>
-        <input className="input num" inputMode="decimal" value={usdCash} onChange={(e) => setUsdCash(e.target.value)} />
+      <Field label="Dollar wallet" error={errors.usdCash}>
+        <AmountInput sign="$" value={usdCash} onChange={setUsdCash} />
       </Field>
-      <Field label="Liabilities (₦)" hint="Loans, card balances — subtracted from net worth." error={errors.liabilities}>
-        <input className="input num" inputMode="decimal" value={liab} onChange={(e) => setLiab(e.target.value)} />
+      <Field label="What you owe" hint="Loans and card balances. Taken off your net worth." error={errors.liabilities}>
+        <AmountInput sign="₦" value={liab} onChange={setLiab} />
       </Field>
     </FormDialog>
   )
@@ -480,7 +508,7 @@ function FeeDialog({ onClose }: P) {
       canSubmit={isNum(fee)}
       onSubmit={() =>
         submit(async () => {
-          const ok = await run(() => api.settings(n(fee) / 100), { rethrowValidation: true })
+          const ok = await run(() => api.settings({ usdFeeRate: n(fee) / 100 }), { rethrowValidation: true })
           if (ok) {
             toast('Fee updated')
             onClose()
@@ -489,8 +517,8 @@ function FeeDialog({ onClose }: P) {
         })
       }
     >
-      <Field label="Fee per trade (%)" hint="Applied to US buys and sells." error={errors.usdFeeRate}>
-        <input className="input num" inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} />
+      <Field label="Fee per trade" hint="Applied to US buys and sells." error={errors.usdFeeRate}>
+        <AmountInput sign="%" value={fee} onChange={setFee} />
       </Field>
     </FormDialog>
   )
@@ -510,7 +538,7 @@ function BudgetDialog({ onClose, line, category }: P & { line?: BudgetLine; cate
   const { run, toast } = useApp()
   const [cat, setCat] = useState<BudgetCategory>(line?.category ?? category ?? 'variable')
   const [item, setItem] = useState(line?.item ?? '')
-  const [amount, setAmount] = useState(line ? String(line.amount) : '')
+  const [amount, setAmount] = useState(line ? typed(line.amount) : '')
   const [notes, setNotes] = useState(line?.notes ?? '')
   const { busy, errors, submit } = useSubmit()
   const first = useRef<HTMLInputElement>(null)
@@ -543,8 +571,8 @@ function BudgetDialog({ onClose, line, category }: P & { line?: BudgetLine; cate
         <Field label="Item" error={errors.item}>
           <input ref={first} className="input" value={item} onChange={(e) => setItem(e.target.value)} maxLength={80} placeholder="Rent" />
         </Field>
-        <Field label="Amount (₦ / month)" error={errors.amount}>
-          <input className="input num" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0" />
+        <Field label="Naira a month" error={errors.amount}>
+          <AmountInput sign="₦" value={amount} onChange={setAmount} placeholder="0" />
         </Field>
       </div>
       <Field label="Notes" error={errors.notes}>
@@ -561,15 +589,16 @@ function WatchDialog({ onClose, item }: P & { item?: WatchItem }) {
   const [f, setF] = useState({
     ticker: item?.ticker ?? '',
     name: item?.name ?? '',
-    price: item ? String(item.price) : '',
-    support: item?.support ? String(item.support) : '',
-    resistance: item?.resistance ? String(item.resistance) : '',
+    price: item ? typed(item.price) : '',
+    support: item?.support ? typed(item.support) : '',
+    resistance: item?.resistance ? typed(item.resistance) : '',
     stance: item?.stance ?? '',
     signals: item?.signals ?? '',
     thesis: item?.thesis ?? '',
     plan: item?.plan ?? '',
     series: item?.series.join(', ') ?? '',
   })
+  const amt = (k: 'price' | 'support' | 'resistance') => (v: string) => setF((s) => ({ ...s, [k]: v }))
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((s) => ({ ...s, [k]: e.target.value }))
   const { busy, errors, submit } = useSubmit()
   const first = useRef<HTMLInputElement>(null)
@@ -613,7 +642,7 @@ function WatchDialog({ onClose, item }: P & { item?: WatchItem }) {
     >
       <div className="form-row">
         <Field label="Ticker" error={errors.ticker}>
-          <input ref={first} className="input input--caps" value={f.ticker} onChange={set('ticker')} readOnly={!!item} maxLength={15} />
+          <TickerInput ref={first} value={f.ticker} onChange={(v) => setF((s) => ({ ...s, ticker: v }))} onPick={(p) => setF((s) => ({ ...s, ticker: p.ticker, name: p.name || s.name, price: typed(p.price) }))} readOnly={!!item} />
         </Field>
         <Field label="Name" error={errors.name}>
           <input className="input" value={f.name} onChange={set('name')} maxLength={80} />
@@ -621,13 +650,13 @@ function WatchDialog({ onClose, item }: P & { item?: WatchItem }) {
       </div>
       <div className="form-row form-row--3">
         <Field label="Price" error={errors.price}>
-          <input className="input num" inputMode="decimal" value={f.price} onChange={set('price')} />
+          <AmountInput value={f.price} onChange={amt('price')} />
         </Field>
         <Field label="Support" error={errors.support}>
-          <input className="input num" inputMode="decimal" value={f.support} onChange={set('support')} />
+          <AmountInput value={f.support} onChange={amt('support')} />
         </Field>
         <Field label="Resistance" error={errors.resistance}>
-          <input className="input num" inputMode="decimal" value={f.resistance} onChange={set('resistance')} />
+          <AmountInput value={f.resistance} onChange={amt('resistance')} />
         </Field>
       </div>
       <div className="form-row">
@@ -652,7 +681,14 @@ function WatchDialog({ onClose, item }: P & { item?: WatchItem }) {
 }
 
 function DossierDialog({ onClose, item }: P & { item: WatchItem }) {
-  const { data, open, run, toast } = useApp()
+  const { data, market, open, run, toast } = useApp()
+  const quote = market.quote(item.ticker)
+  const show = (v: number) => price(v, quote?.market === 'US' ? 'USD' : 'NGN')
+  const old = levelsAreOld(item)
+  // The exchange's own closes once there are enough of them. Until then the typed series, as long as it still ends near the price.
+  const recorded = quote && quote.history.length >= MIN_HISTORY
+  const last = item.series.at(-1)
+  const series = recorded ? quote.history : last && Math.abs(last / item.price - 1) < 0.1 ? item.series : []
   return (
     <Dialog
       open
@@ -695,17 +731,35 @@ function DossierDialog({ onClose, item }: P & { item: WatchItem }) {
         <div className="dossier-top">
           <div>
             <div className="label">Price</div>
-            <div className="dossier-price num">{ngn(item.price, true)}</div>
-            {item.stance && <span className="pill">{item.stance}</span>}
+            <div className="dossier-price num">{show(item.price)}</div>
+            <div className="row-actions">
+              {quote ? (
+                <>
+                  <Delta value={quote.changePct} size="sm" />
+                  <span className="muted small">{sessionLabel(quote.asOf)}</span>
+                </>
+              ) : (
+                <span className="muted small">Price you typed</span>
+              )}
+              {item.stance && <span className="pill">{item.stance}</span>}
+            </div>
           </div>
-          <Sparkline series={item.series} width={220} height={64} />
+          <Sparkline series={series} width={220} height={64} />
         </div>
-        {item.resistance > item.support && (
+        {old && (
+          <p className="level-note">
+            <Icon name="alert" size={16} />
+            <span>
+              Support {show(item.support)} and resistance {show(item.resistance)} were set for a very different price. Edit the card to set new levels.
+            </span>
+          </p>
+        )}
+        {!old && item.resistance > item.support && (
           <div className="dossier-range">
             <div className="range-labels num">
-              <span>Support {ngn(item.support, true)}</span>
+              <span>Support {show(item.support)}</span>
               <span>{item.rangePct.toFixed(0)}% of range</span>
-              <span>Resistance {ngn(item.resistance, true)}</span>
+              <span>Resistance {show(item.resistance)}</span>
             </div>
             <RangeBar support={item.support} resistance={item.resistance} price={item.price} pct={item.rangePct} />
           </div>

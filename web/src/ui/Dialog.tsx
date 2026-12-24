@@ -34,7 +34,7 @@ export default function Dialog({ open, onClose, title, subtitle, children, foote
   return (
     <dialog
       ref={ref}
-      className={`dialog dialog--${size} glass`}
+      className={`dialog dialog--${size}`}
       aria-labelledby={titleId}
       onCancel={(e) => {
         e.preventDefault()

@@ -19,7 +19,6 @@ export default function App() {
   if (user === undefined) {
     return (
       <div className="splash">
-        <div className="wallpaper" aria-hidden="true" />
         <Spinner label="Checking session" />
       </div>
     )
@@ -29,6 +28,7 @@ export default function App() {
   return (
     <Workspace
       user={user}
+      onUser={setUser}
       theme={theme}
       onTheme={setTheme}
       privacy={privacy}
