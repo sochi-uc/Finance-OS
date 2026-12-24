@@ -228,7 +228,7 @@
   display: none;
 }
 .panel-in {
-  animation: page-in var(--t-med) ease-out;
+  animation: fade-in var(--t-med) ease-out;
 }
 .panel-none {
   display: grid;

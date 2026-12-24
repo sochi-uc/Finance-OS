@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type FormEvent, type ReactNode, type RefObject } from 'react'
 import Icon from './Icon'
+import { useLeaving } from './motion'
 
 interface DialogProps {
   open: boolean
@@ -19,17 +20,19 @@ interface DialogProps {
 export default function Dialog({ open, onClose, title, subtitle, children, footer, size = 'md', initialFocus }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
+  // On the way out it is closed for the browser at once, but keeps its content until it has faded.
+  const live = !useLeaving() && open
 
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    if (open && !el.open) {
+    if (live && !el.open) {
       el.showModal()
       initialFocus?.current?.focus()
-    } else if (!open && el.open) {
+    } else if (!live && el.open) {
       el.close()
     }
-  }, [open, initialFocus])
+  }, [live, initialFocus])
 
   return (
     <dialog

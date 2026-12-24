@@ -11,6 +11,8 @@ import { Card, Delta, Figure, Figures, Money } from '../ui/Bits'
 import { OwnAreaChart, Sparkline } from '../ui/charts'
 import { Fresh } from '../ui/Fresh'
 import Icon from '../ui/Icon'
+import { seen } from '../ui/motion'
+import { Rows } from '../ui/Rows'
 import { NewsList } from '../ui/News'
 import Wallet from './money/Wallet'
 import { MIN_HISTORY } from './Research'
@@ -161,7 +163,7 @@ function Activity({ data, go }: { data: Dashboard; go: Go }) {
         </button>
       }
     >
-      <ul className="timeline">
+      <Rows className="timeline">
         {data.activity.slice(0, 5).map((a) => (
           <li key={a.id}>
             <span className={`tl-dot${a.actor.startsWith('key:') ? ' tl-dot--agent' : ''}`} aria-hidden="true" />
@@ -172,7 +174,7 @@ function Activity({ data, go }: { data: Dashboard; go: Go }) {
             </span>
           </li>
         ))}
-      </ul>
+      </Rows>
     </Card>
   )
 }
@@ -197,10 +199,10 @@ function Lead({ data }: { data: Dashboard }) {
     <section className="lead">
       <div className="lead-text">
         <h1 className="lead-label">Net worth{shown ? `, ${shown.label}` : ''}</h1>
-        <Money className="lead-value">{ngn(value)}</Money>
+        <Money className="lead-value" intro still={scrub != null}>{ngn(value)}</Money>
         <p className="lead-change">
           <span className={`strong tone-${t}`}>
-            <Money>{signed(change, ngn)}</Money> <span className="num">({ownPct(changePct)})</span>
+            <Money still={scrub != null}>{signed(change, ngn)}</Money> <span className="num">({ownPct(changePct)})</span>
           </span>{' '}
           {points.length > 1 ? `since ${points[0]!.label}` : 'tracking starts this month'}
         </p>
@@ -233,7 +235,7 @@ function Allocation({ data }: { data: Dashboard }) {
   const parts = data.allocation.filter((a) => a.valueNgn > 0)
   return (
     <Card title="Where your money sits">
-      <div className="split" aria-hidden="true">
+      <div ref={seen} className="split" aria-hidden="true">
         {parts.map((a) => (
           <span key={a.key} style={{ flexGrow: isHidden() ? 1 : a.pct, background: SLICE_COLORS[a.key] }} />
         ))}

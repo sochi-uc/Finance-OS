@@ -1,14 +1,25 @@
-import { type ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { marketTone, ownPct, pct, tone } from '../lib/format'
 import { isHidden } from '../lib/privacy'
 import Icon from './Icon'
+import { Count, useCount, useLens } from './motion'
 
-/** Your own amount. The formatters write dots while amounts are hidden; a screen reader hears "hidden". */
-export function Money({ children, className = '' }: { children: ReactNode; className?: string }) {
-  if (!isHidden()) return <span className={`money num ${className}`}>{children}</span>
+/**
+ * Your own amount. The formatters write dots while amounts are hidden; a screen reader hears "hidden".
+ * It counts to a new value when it changes; `intro` makes a headline figure count on arrival too.
+ */
+export function Money({ children, className = '', intro, still }: { children: ReactNode; className?: string; intro?: boolean; still?: boolean }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  useCount(ref, typeof children === 'string' ? children : null, { intro, still })
+  if (!isHidden())
+    return (
+      <span ref={ref} className={`money num ${className}`}>
+        {children}
+      </span>
+    )
   // Green or red would say which way it went.
   return (
-    <span className={`money num ${className.replace(/\btone-\w+/g, '')}`}>
+    <span ref={ref} className={`money num ${className.replace(/\btone-\w+/g, '')}`}>
       <span className="money-dots" aria-hidden="true">{children}</span>
       <span className="sr-only">hidden</span>
     </span>
@@ -53,8 +64,10 @@ export function Segmented<T extends string>({
 
 /** The sections of a page. Real links, so each one can be bookmarked, shared and opened in a new tab. */
 export function Tabs<T extends string>({ value, options, href, label }: { value: T; options: { value: T; label: string }[]; href: (v: T) => string; label: string }) {
+  const row = useLens<HTMLElement>(value)
   return (
-    <nav className="tabs" aria-label={label}>
+    <nav ref={row} className="tabs" aria-label={label}>
+      <span className="lens" aria-hidden="true" />
       {options.map((o) => (
         <a key={o.value} href={href(o.value)} className="tab-link" aria-current={o.value === value ? 'page' : undefined}>
           {o.label}
@@ -78,7 +91,7 @@ export function Figure({ label, value, sub, tone: t, onClick, plain }: { label: 
   const body = (
     <>
       <span className="label">{label}</span>
-      {plain ? <span className={`${cls} num`}>{value}</span> : <Money className={cls}>{value}</Money>}
+      {plain ? <Count className={`${cls} num`}>{value}</Count> : <Money className={cls} intro>{value}</Money>}
       {sub && <span className="figure-sub">{sub}</span>}
     </>
   )

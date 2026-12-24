@@ -6,6 +6,7 @@ import { Card, Empty, Field, Money, Segmented, Spinner } from '../../ui/Bits'
 import { FormDialog } from '../../ui/Dialog'
 import { tone } from '../../lib/format'
 import Icon from '../../ui/Icon'
+import { Linger, useGlide } from '../../ui/motion'
 import Select from '../../ui/Select'
 import { CATEGORY, CATEGORY_KEYS, fullDate, signedAmount, amount } from './labels'
 
@@ -30,6 +31,7 @@ export default function Transactions({ accountId, from, filter, onFilter, stamp,
   const [error, setError] = useState<string | null>(null)
   const [text, setText] = useState(filter.q ?? '')
   const [editing, setEditing] = useState<Transaction | null>(null)
+  const rows = useGlide<HTMLTableSectionElement>()
   const offset = filter.offset ?? 0
   const f = (v: number) => amount(v, currency)
 
@@ -128,7 +130,7 @@ export default function Transactions({ accountId, from, filter, onFilter, stamp,
                   </th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody ref={rows}>
                 {page.items.map((t) => (
                   <tr key={t.id}>
                     <td className="nowrap muted">{fullDate(t.postedOn)}</td>
@@ -176,16 +178,18 @@ export default function Transactions({ accountId, from, filter, onFilter, stamp,
         </>
       )}
 
-      {editing && (
-        <CategoryDialog
-          txn={editing}
-          onClose={() => setEditing(null)}
-          onDone={(message) => {
-            toast(message, 'success')
-            onChanged()
-          }}
-        />
-      )}
+      <Linger item={editing}>
+        {(txn) => (
+          <CategoryDialog
+            txn={txn}
+            onClose={() => setEditing(null)}
+            onDone={(message) => {
+              toast(message, 'success')
+              onChanged()
+            }}
+          />
+        )}
+      </Linger>
     </Card>
   )
 }

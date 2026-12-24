@@ -6,6 +6,7 @@ import { hideIn } from '../lib/privacy'
 import { useApp } from '../state/actions'
 import { Card, Empty, Money, Segmented } from '../ui/Bits'
 import Icon from '../ui/Icon'
+import { Rows } from '../ui/Rows'
 
 const KIND: Record<LedgerKind, { label: string; tone: string }> = {
   buy: { label: 'Buy', tone: 'gain' },
@@ -82,7 +83,7 @@ export default function Journal() {
               <Empty icon="journal" title="No notes yet" body="Write down why before you act. You’ll be glad you did." />
             </Card>
           ) : (
-            <ul className="notes">
+            <Rows className="notes">
               {data.notes.map((n) => (
                 <li key={n.id} className="note card">
                   <header>
@@ -108,7 +109,7 @@ export default function Journal() {
                   <p>{hideIn(n.text)}</p>
                 </li>
               ))}
-            </ul>
+            </Rows>
           )}
         </>
       )}
@@ -160,7 +161,7 @@ export default function Journal() {
 
       {tab === 'activity' && (
         <Card>
-          <ul className="timeline">
+          <Rows className="timeline">
             {data.activity.map((a) => (
               <li key={a.id}>
                 <span className={`tl-dot${a.actor.startsWith('key:') ? ' tl-dot--agent' : ''}`} aria-hidden="true" />
@@ -171,7 +172,7 @@ export default function Journal() {
                 </span>
               </li>
             ))}
-          </ul>
+          </Rows>
         </Card>
       )}
     </div>

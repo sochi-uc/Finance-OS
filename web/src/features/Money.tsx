@@ -8,6 +8,7 @@ import { useMoney, windowStart, type Range } from '../state/useMoney'
 import { Card, Empty, Figure, Figures, Money as Amount, Segmented, Spinner, Tabs } from '../ui/Bits'
 import { FlowBars, Meter, OwnAreaChart } from '../ui/charts'
 import Icon from '../ui/Icon'
+import { Linger, seen } from '../ui/motion'
 import Select from '../ui/Select'
 import Budget from './Budget'
 import Cash from './Cash'
@@ -214,10 +215,15 @@ export default function Money({ section: tab, account, go }: { section: MoneySec
         statementBody()
       )}
 
-      {dialog?.kind === 'import' && ready && (
-        <ImportDialog accounts={ready.accounts} preselect={accountId === 'all' ? undefined : accountId} onClose={() => setDialog(null)} onDone={() => void reload()} />
-      )}
-      {dialog?.kind === 'account' && <AccountDialog account={dialog.account} onClose={() => setDialog(null)} onDone={() => void reload()} />}
+      <Linger item={dialog}>
+        {(d) =>
+          d.kind === 'account' ? (
+            <AccountDialog account={d.account} onClose={() => setDialog(null)} onDone={() => void reload()} />
+          ) : (
+            ready && <ImportDialog accounts={ready.accounts} preselect={accountId === 'all' ? undefined : accountId} onClose={() => setDialog(null)} onDone={() => void reload()} />
+          )
+        }
+      </Linger>
     </div>
   )
 }
@@ -429,7 +435,7 @@ function Weekdays({ values, format }: { values: number[]; format: (v: number) =>
   const max = Math.max(0, ...values)
   const top = values.indexOf(max)
   return (
-    <ol className="weekdays" aria-label="Spending by day of the week">
+    <ol ref={seen} className="weekdays" aria-label="Spending by day of the week">
       {DAYS.map((d, i) => (
         <li key={d} className={i === top && max > 0 && !isHidden() ? 'is-top' : undefined} title={`${d}: ${format(values[i] ?? 0)}`}>
           <span className="weekday-bar">

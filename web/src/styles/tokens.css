@@ -10,6 +10,12 @@
   inherits: true;
   initial-value: #7483a6;
 }
+/* How full the budget ring is: registered so it can move. */
+@property --p {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
 
 :root {
   color-scheme: dark light;

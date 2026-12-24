@@ -41,9 +41,23 @@ export default function Select<T extends string | number>({
     if (refocus) triggerRef.current?.focus()
   }, [])
 
+  const place = useCallback(() => {
+    const t = triggerRef.current!.getBoundingClientRect()
+    const list = listRef.current!
+    const width = Math.max(t.width, 200)
+    const h = Math.min(list.scrollHeight, 320)
+    const below = window.innerHeight - t.bottom - 6
+    const under = below >= h || below >= t.top
+    list.style.top = `${under ? t.bottom + 6 : Math.max(8, t.top - 6 - h)}px`
+    list.style.left = `${Math.min(Math.max(8, t.left), window.innerWidth - width - 8)}px`
+    list.style.minWidth = `${width}px`
+    list.style.transformOrigin = under ? 'top' : 'bottom' // it opens out of its button
+  }, [])
+
   const show = () => {
     setActive(selectedIndex)
     listRef.current?.showPopover()
+    place()
   }
 
   const choose = (i: number) => {
@@ -63,18 +77,6 @@ export default function Select<T extends string | number>({
 
   useLayoutEffect(() => {
     if (!open) return
-    const place = () => {
-      const t = triggerRef.current!.getBoundingClientRect()
-      const list = listRef.current!
-      const width = Math.max(t.width, 200)
-      const h = Math.min(list.scrollHeight, 320)
-      const below = window.innerHeight - t.bottom - 6
-      const top = below >= h || below >= t.top ? t.bottom + 6 : Math.max(8, t.top - 6 - h)
-      list.style.top = `${top}px`
-      list.style.left = `${Math.min(Math.max(8, t.left), window.innerWidth - width - 8)}px`
-      list.style.minWidth = `${width}px`
-    }
-    place()
     const onScroll = (e: Event) => {
       if (!listRef.current?.contains(e.target as Node)) hide(false)
     }
@@ -85,7 +87,7 @@ export default function Select<T extends string | number>({
       window.removeEventListener('resize', place)
       window.removeEventListener('scroll', onScroll, true)
     }
-  }, [open, hide])
+  }, [open, hide, place])
 
   useEffect(() => {
     if (open) document.getElementById(`${id}-${active}`)?.scrollIntoView({ block: 'nearest' })

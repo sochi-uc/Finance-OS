@@ -5,6 +5,8 @@ import { isHidden } from '../lib/privacy'
 import { useApp } from '../state/actions'
 import { Card, Empty, Money } from '../ui/Bits'
 import Icon from '../ui/Icon'
+import { Count, seen } from '../ui/motion'
+import { Rows } from '../ui/Rows'
 import { CATEGORIES } from './dialogs'
 
 const ORDER: BudgetCategory[] = ['income', 'fixed', 'variable', 'savings', 'invest']
@@ -55,16 +57,16 @@ export default function Budget() {
       ) : (
         <>
           <div className="budget-summary card">
-            <div className="budget-ring" style={{ '--p': isHidden() ? 0 : Math.min(100, s.savingsRatePct) } as React.CSSProperties}>
-              <span className="budget-ring-value num">{share(s.savingsRatePct)}</span>
+            <div ref={seen} className="budget-ring" style={{ '--p': isHidden() ? 0 : Math.min(100, s.savingsRatePct) } as React.CSSProperties}>
+              <Count className="budget-ring-value num">{share(s.savingsRatePct)}</Count>
               <span className="label">saved & invested</span>
             </div>
             <div className="budget-flow">
               <div className="budget-line-top">
                 <span className="label">Income</span>
-                <Money className="stat-big">{ngn(s.income)}</Money>
+                <Money className="stat-big" intro>{ngn(s.income)}</Money>
               </div>
-              <div className="split" role="img" aria-label="Where income goes">
+              <div ref={seen} className="split" role="img" aria-label="Where income goes">
                 {outflows.map((c) => {
                   const v = s[c]
                   return v > 0 ? <span key={c} style={{ flexGrow: isHidden() ? 1 : v, background: COLOR[c] }} title={`${c}: ${ngn(v)}`} /> : null
@@ -115,7 +117,7 @@ export default function Budget() {
                   {lines.length === 0 ? (
                     <p className="muted small pad">{meta.hint}</p>
                   ) : (
-                    <ul className="rows">
+                    <Rows className="rows">
                       {lines.map((l) => (
                         <li key={l.id} className="row row--static">
                           <span className="row-main">
@@ -133,7 +135,7 @@ export default function Budget() {
                           </span>
                         </li>
                       ))}
-                    </ul>
+                    </Rows>
                   )}
                 </Card>
               )

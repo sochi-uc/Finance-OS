@@ -512,19 +512,12 @@
   height: fit-content;
   max-height: calc(100dvh - 48px);
   border-radius: 24px;
-  transition: opacity var(--t-med) var(--ease-out), transform var(--t-med) var(--ease-out), overlay var(--t-med) allow-discrete, display var(--t-med) allow-discrete;
 }
 .dialog--sm {
   width: min(420px, calc(100vw - 32px));
 }
 .dialog--lg {
   width: min(680px, calc(100vw - 32px));
-}
-@starting-style {
-  .dialog[open] {
-    opacity: 0;
-    transform: translateY(12px);
-  }
 }
 .dialog::backdrop,
 .palette::backdrop {
@@ -638,13 +631,6 @@
   font-size: 14px;
   font-weight: 560;
   pointer-events: auto;
-  animation: toast-in var(--t-med) var(--ease-out);
-}
-@keyframes toast-in {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
 }
 .toast-x {
   display: grid;

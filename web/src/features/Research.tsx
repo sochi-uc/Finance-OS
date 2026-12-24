@@ -7,6 +7,7 @@ import { Card, Delta, Empty, Segmented, Spinner, Tabs } from '../ui/Bits'
 import { AreaChart, RangeBar, Sparkline } from '../ui/charts'
 import { Fresh, RefreshButton } from '../ui/Fresh'
 import Icon from '../ui/Icon'
+import { useGlide } from '../ui/motion'
 import { NewsList } from '../ui/News'
 
 /** Fewer closes than this draw a line that looks like a trend but isn't one. */
@@ -185,6 +186,7 @@ function News() {
 
 function Watchlist() {
   const { data, open, market } = useApp()
+  const grid = useGlide<HTMLDivElement>()
   if (data.watchlist.length === 0) {
     return (
       <Card>
@@ -202,7 +204,7 @@ function Watchlist() {
     )
   }
   return (
-    <div className="research-grid">
+    <div ref={grid} className="research-grid">
       {data.watchlist.map((w) => {
         const q = market.quote(w.ticker)
         const old = levelsAreOld(w)
