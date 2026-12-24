@@ -76,10 +76,28 @@ public sealed class Account
     public bool Matches(string? statementMask)
     {
         if (Mask.Length == 0 || string.IsNullOrWhiteSpace(statementMask)) return true;
-        var tail = new string(statementMask.Reverse().TakeWhile(char.IsAsciiDigit).Reverse().ToArray());
-        if (tail.Length == 0) return true;
-        return Mask.EndsWith(tail, StringComparison.Ordinal) || tail.EndsWith(Mask, StringComparison.Ordinal);
+        // Lined up from the right; anything the bank hid (x, *, .) could be any digit.
+        for (var i = 1; i <= Math.Min(Mask.Length, statementMask.Length); i++)
+        {
+            if (char.IsAsciiDigit(statementMask[^i]) && statementMask[^i] != Mask[^i]) return false;
+        }
+
+        return true;
     }
+
+    /// <summary>Takes the visible last digits from the bank's own mask when none were typed.</summary>
+    public void LearnMask(string? bankMask)
+    {
+        if (Mask.Length > 0) return;
+        var tail = Tail(bankMask);
+        if (tail.Length < 3) return; // two digits would match one account in a hundred
+        Mask = NormaliseMask(tail);
+        Version++;
+    }
+
+    /// <summary>The digits a bank left visible at the end: "169******668" gives "668".</summary>
+    public static string Tail(string? bankMask) =>
+        new((bankMask ?? string.Empty).Reverse().TakeWhile(char.IsAsciiDigit).Reverse().ToArray());
 
     /// <summary>Keeps at most the last four digits, so a full account number is never stored.</summary>
     public static string NormaliseMask(string? raw)

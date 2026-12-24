@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
 import { ApiError } from '../api/client'
 import type { BudgetLine, Dashboard, Holding, Side, WatchItem } from '../api/types'
+import type { MarketState } from './useMarket'
 
 /** Every dialog the app can open, with the data it needs. */
 export type DialogSpec =
@@ -19,6 +20,7 @@ export type DialogSpec =
 
 export interface AppActions {
   data: Dashboard
+  market: MarketState
   run: (mutation: () => Promise<Dashboard>, opts?: { rethrowValidation?: boolean }) => Promise<boolean>
   toast: (message: string, tone?: 'info' | 'success' | 'error') => void
   open: (d: DialogSpec) => void

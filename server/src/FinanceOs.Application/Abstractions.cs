@@ -13,6 +13,8 @@ public interface IPortfolioStore
 
     /// <summary>The owner's portfolio id without loading the aggregate.</summary>
     Task<Guid?> GetIdAsync(string ownerId, CancellationToken ct);
+    /// <summary>Every portfolio on this server, read-only: the market worker asks what it needs to price.</summary>
+    Task<IReadOnlyList<Portfolio>> ListAsync(CancellationToken ct);
     void Add(Portfolio portfolio);
 
     void Append(LedgerEntry entry);
@@ -46,6 +48,9 @@ public interface IChangeNotifier
 
     /// <summary>Accounts or transactions changed; open sessions refetch the Card view.</summary>
     void PublishBanking(string ownerId);
+
+    /// <summary>Prices or headlines were refreshed; the same news for everyone.</summary>
+    void PublishMarket();
 }
 
 /// <summary>Who performed a command: shown in the activity feed and on ledger entries.</summary>

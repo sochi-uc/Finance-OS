@@ -135,7 +135,7 @@ internal static partial class Narration
     [GeneratedRegex(@"^Transfer to\s+(?<cp>.+)$", Opts, TimeoutMs)] private static partial Regex TransferTo();
     [GeneratedRegex(@"/(?<cp>[A-Z][A-Z .&]+?)\s+(?:INTERIM|FINAL)?\s*DIV", Opts, TimeoutMs)] private static partial Regex Dividend();
     [GeneratedRegex(@"^NIP(?:/|\s)+(?:[A-Z]{2,6}/)?(?<cp>[^/]+)", Opts, TimeoutMs)] private static partial Regex Nip();
-    [GeneratedRegex(@"^(?<kind>POS|WEB)\s+Pur\s*@?\s*(?<rest>.*)$", Opts, TimeoutMs)] private static partial Regex CardPurchase();
+    [GeneratedRegex(@"^(?<kind>POS|WEB)\s+(?:Pur|PYMT)\s*@?\s*(?<rest>.*)$", Opts, TimeoutMs)] private static partial Regex CardPurchase();
     [GeneratedRegex(@"^POS\s+Trf\s*@?\s*(?<rest>.+)$", Opts, TimeoutMs)] private static partial Regex PosTransfer();
     [GeneratedRegex(@"^MOB\s*TOP\s*-?UP\b", Opts, TimeoutMs)] private static partial Regex TopUp();
     [GeneratedRegex(@"^(?=[A-Z0-9]*\d)[A-Z0-9]{6,9}-\s*", Opts, TimeoutMs)] private static partial Regex TerminalPrefix();

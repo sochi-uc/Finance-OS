@@ -3,6 +3,7 @@ import type { User } from '../api/types'
 import { ngn } from '../lib/format'
 import { ActionsProvider, type AppActions, type DialogSpec } from '../state/actions'
 import { useHotkeys, useView, type Theme, type View } from '../state/prefs'
+import { useMarket } from '../state/useMarket'
 import { usePortfolio } from '../state/usePortfolio'
 import { Money, Spinner } from '../ui/Bits'
 import Icon, { BrandMark } from '../ui/Icon'
@@ -13,19 +14,20 @@ import Investments from './Investments'
 import Journal from './Journal'
 import MoneyView from './Money'
 import Overview from './Overview'
-import Research from './Research'
+import Markets from './Research'
 import Settings from './Settings'
 
 const NAV: { view: View; label: string; short?: string; icon: string; key: string }[] = [
   { view: 'overview', label: 'Overview', icon: 'overview', key: '1' },
   { view: 'investments', label: 'Investments', short: 'Invest', icon: 'investments', key: '2' },
   { view: 'money', label: 'Money', icon: 'cash', key: '3' },
-  { view: 'research', label: 'Research', icon: 'research', key: '4' },
+  { view: 'research', label: 'Markets', icon: 'research', key: '4' },
   { view: 'journal', label: 'Journal', icon: 'journal', key: '5' },
 ]
 
-export default function Workspace({ user, theme, onTheme, privacy, onPrivacy, onSignOut }: {
+export default function Workspace({ user, onUser, theme, onTheme, privacy, onPrivacy, onSignOut }: {
   user: User
+  onUser: (u: User) => void
   theme: Theme
   onTheme: (t: Theme) => void
   privacy: boolean
@@ -35,11 +37,12 @@ export default function Workspace({ user, theme, onTheme, privacy, onPrivacy, on
   const { toasts, push, dismiss } = useToasts()
   const onError = useCallback((m: string) => push(m, 'error'), [push])
   const { data, error, live, reload, run } = usePortfolio(onError)
-  const [view, go, section] = useView()
+  const market = useMarket(data?.version)
+  const [view, go, section, marketSection, settingsSection] = useView()
   const [dialog, setDialog] = useState<DialogSpec | null>(null)
   const [palette, setPalette] = useState(false)
 
-  const actions = useMemo<AppActions | null>(() => (data ? { data, run, toast: push, open: setDialog } : null), [data, run, push])
+  const actions = useMemo<AppActions | null>(() => (data ? { data, market, run, toast: push, open: setDialog } : null), [data, market, run, push])
 
   useHotkeys({
     'mod+k': () => setPalette((p) => !p),
@@ -122,7 +125,7 @@ export default function Workspace({ user, theme, onTheme, privacy, onPrivacy, on
               <span>{current?.label ?? 'Settings'}</span>
             </div>
             <div className="topbar-actions">
-              <span className={`live live--${live}`} title={live === 'live' ? 'Live — syncing across devices' : live === 'connecting' ? 'Reconnecting…' : 'Offline'}>
+              <span className={`live live--${live}`} title={live === 'live' ? 'Live: changes on your other devices show up here' : live === 'connecting' ? 'Reconnecting…' : 'Offline'}>
                 <span className="live-dot" aria-hidden="true" />
                 <span className="live-label">{live === 'live' ? 'Live' : live === 'connecting' ? 'Syncing' : 'Offline'}</span>
               </span>
@@ -142,9 +145,9 @@ export default function Workspace({ user, theme, onTheme, privacy, onPrivacy, on
             {view === 'overview' && <Overview go={go} />}
             {view === 'investments' && <Investments />}
             {view === 'money' && <MoneyView section={section} onSection={(s) => go('money', s)} />}
-            {view === 'research' && <Research />}
+            {view === 'research' && <Markets section={marketSection} onSection={(s) => go('research', s)} />}
             {view === 'journal' && <Journal />}
-            {view === 'settings' && <Settings user={user} theme={theme} onTheme={onTheme} privacy={privacy} onPrivacy={onPrivacy} onSignOut={onSignOut} />}
+            {view === 'settings' && <Settings section={settingsSection} onSection={(s) => go('settings', s)} user={user} onUser={onUser} theme={theme} onTheme={onTheme} privacy={privacy} onPrivacy={onPrivacy} onSignOut={onSignOut} />}
           </main>
         </div>
 

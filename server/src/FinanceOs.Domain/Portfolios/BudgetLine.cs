@@ -59,4 +59,6 @@ public sealed class WatchItem
         if (points.Count > Rules.SeriesMax) throw new DomainException("series", $"At most {Rules.SeriesMax} points.");
         Series = points.Select(p => Rules.UnitPrice(Rules.Positive(p, Rules.PriceMax, "series"))).ToList();
     }
+
+    internal void Reprice(decimal price) => Price = Rules.UnitPrice(Rules.Positive(price, Rules.PriceMax, "price"));
 }

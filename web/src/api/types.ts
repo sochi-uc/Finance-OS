@@ -126,7 +126,7 @@ export interface NetWorthPoint {
 
 export interface Dashboard {
   version: number
-  settings: { fxRate: number; usdFeeRate: number }
+  settings: { fxRate: number; usdFeeRate: number; autoPrices: boolean; newsTopics: string[]; newsMuted: string[] }
   valuation: Valuation
   holdings: Holding[]
   allocation: AllocationSlice[]
@@ -201,6 +201,8 @@ export interface ImportResult {
   lines: number
   added: number
   skipped: number
+  /** Rows first read from an alert email that this statement confirmed. */
+  confirmed: number
   verified: boolean
   issues: string[]
 }
@@ -216,6 +218,8 @@ export interface Transaction {
   balance: number | null
   category: SpendCategory
   categorySource: 'rule' | 'learned' | 'manual'
+  /** Read from an alert email; no statement has confirmed it yet. */
+  fromAlert: boolean
 }
 
 export interface TransactionFilter {
@@ -359,4 +363,119 @@ export interface Reconcile {
     verified: boolean
     issues: string
   }[]
+}
+
+// ------------------------------------------------------------------ market (automatic prices and news)
+
+export interface Quote {
+  ticker: string
+  name: string
+  market: Market
+  price: number
+  change: number
+  changePct: number
+  asOf: string
+  /** Official closes, oldest first. Builds up one session at a time. */
+  history: number[]
+}
+
+export type FeedKey = 'ngx' | 'us' | 'index' | 'fx' | 'news'
+
+export interface Feed {
+  key: FeedKey
+  label: string
+  source: string
+  sourceUrl: string
+  checkedAt: string | null
+  ok: boolean
+}
+
+export interface MarketData {
+  autoPrices: boolean
+  feeds: Feed[]
+  quotes: Quote[]
+  index: { name: string; value: number; changePct: number; asOf: string; points: { on: string; value: number }[] } | null
+  usIndex: Quote | null
+  gainers: Quote[]
+  losers: Quote[]
+  fx: { ngnPerUsd: number; asOf: string } | null
+}
+
+export interface NewsItem {
+  id: string
+  title: string
+  url: string
+  source: string
+  publishedAt: string
+  summary: string
+  region: 'ng' | 'world'
+  /** Names you hold or watch that the headline mentions. */
+  tickers: string[]
+  /** Topics you follow that the headline mentions. */
+  topics: string[]
+}
+
+/** A name trading in Lagos. */
+export interface Listed {
+  ticker: string
+  price: number
+  changePct: number
+}
+
+export interface NewsFeed {
+  checkedAt: string | null
+  ok: boolean
+  /** Every publisher there are headlines from, hidden ones included. */
+  sources: string[]
+  items: NewsItem[]
+}
+
+// ------------------------------------------------------------------ bank email
+
+export type MailBankKey = 'uba' | 'access' | 'opay'
+
+export interface MailBank {
+  key: MailBankKey
+  name: string
+  alertFrom: string
+  statementFrom: string | null
+  alerts: boolean
+  statements: boolean
+  /** Your own choice of account; null while the app picks. */
+  accountId: string | null
+  /** Where emails actually go; null when there is no account to use. */
+  filesInto: string | null
+  hasPassword: boolean
+  passwordHint: string
+  added: number
+  locked: number
+  unread: number
+}
+
+export interface Mail {
+  status: 'off' | 'connected' | 'reconnect'
+  clientId: string
+  hasSecret: boolean
+  address: string
+  followCash: boolean
+  cashInApp: number
+  cashInAccounts: number
+  checkedAt: string | null
+  problem: string
+  progress: { bank: string; done: number; total: number } | null
+  banks: MailBank[]
+  recent: {
+    bank: string
+    kind: 'alert' | 'statement'
+    receivedAt: string
+    outcome: 'pending' | 'imported' | 'known' | 'otheraccount' | 'noaccount' | 'locked' | 'nottrusted' | 'unreadable'
+    added: number
+    detail: string
+  }[]
+}
+
+export interface MailView {
+  mail: Mail
+  /** The address Google has to send you back to. */
+  callbackUrl: string
 }

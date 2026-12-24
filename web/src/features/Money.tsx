@@ -10,6 +10,7 @@ import Icon from '../ui/Icon'
 import Select from '../ui/Select'
 import Budget from './Budget'
 import Cash from './Cash'
+import Accounts from './money/Accounts'
 import { AccountDialog, ImportDialog } from './money/dialogs'
 import { CADENCE, CATEGORY, amount, fullDate, monthYear, shortDate, signedAmount } from './money/labels'
 import Reconcile from './money/Reconcile'
@@ -149,7 +150,7 @@ export default function Money({ section: tab, onSection: setTab }: { section: Mo
           {hasData && spent ? (
             <>
               <Amount className="glance-value">{amount(spent.avgMonthlySpending, ready!.cashflow.currency)}</Amount>
-              <span className="glance-sub muted">average from statements</span>
+              <span className="glance-sub muted">average, {scoped.length === 1 ? scoped[0]!.name : 'all accounts'}</span>
             </>
           ) : (
             <>
@@ -166,11 +167,11 @@ export default function Money({ section: tab, onSection: setTab }: { section: Mo
           value={tab}
           onChange={setTab}
           options={[
-            { value: 'cash', label: 'Cash' },
+            { value: 'cash', label: 'Accounts' },
             { value: 'budget', label: 'Budget' },
             { value: 'spending', label: 'Spending' },
             { value: 'activity', label: 'Activity' },
-            { value: 'reconcile', label: reconcile?.checks.some((c) => c.status === 'fail') ? 'Reconcile •' : 'Reconcile' },
+            { value: 'reconcile', label: reconcile?.checks.some((c) => c.status === 'fail') ? 'Checks •' : 'Checks' },
           ]}
         />
         {statements && (
@@ -192,7 +193,27 @@ export default function Money({ section: tab, onSection: setTab }: { section: Mo
         )}
       </div>
 
-      {tab === 'cash' ? <Cash /> : tab === 'budget' ? <Budget /> : statementBody()}
+      {tab === 'cash' ? (
+        <>
+          {error && !accounts ? (
+            statementBody()
+          ) : accounts?.length === 0 ? (
+            statementBody()
+          ) : (
+            <Accounts
+              accounts={accounts}
+              selected={accountId}
+              onSelect={setAccountId}
+              onAdd={() => setDialog({ kind: 'account' })}
+              onEdit={(account) => setDialog({ kind: 'account', account })}
+              onImport={() => setDialog({ kind: 'import' })}
+              onActivity={() => showTransactions({})}
+            />
+          )}
+          <h2 className="section-title">Cash in your portfolio</h2>
+          <Cash />
+        </>
+      ) : tab === 'budget' ? <Budget /> : statementBody()}
 
       {dialog?.kind === 'import' && ready && (
         <ImportDialog accounts={ready.accounts} preselect={accountId === 'all' ? undefined : accountId} onClose={() => setDialog(null)} onDone={() => void reload()} />

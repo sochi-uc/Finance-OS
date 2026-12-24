@@ -3,6 +3,7 @@ using FinanceOs.Domain.Banking;
 using FinanceOs.Domain.Portfolios;
 using FinanceOs.Infrastructure.ApiKeys;
 using FinanceOs.Infrastructure.Identity;
+using FinanceOs.Infrastructure.Markets;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
@@ -22,6 +23,12 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options)
     public DbSet<BankTransaction> BankTransactions => Set<BankTransaction>();
     public DbSet<StatementImport> StatementImports => Set<StatementImport>();
     public DbSet<CategoryRule> CategoryRules => Set<CategoryRule>();
+
+    public DbSet<MailLink> MailLinks => Set<MailLink>();
+    public DbSet<MailMessage> MailMessages => Set<MailMessage>();
+
+    public DbSet<MarketCacheEntry> MarketCache => Set<MarketCacheEntry>();
+    public DbSet<DailyClose> DailyCloses => Set<DailyClose>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -189,6 +196,57 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options)
             e.HasIndex(x => new { x.PortfolioId, x.Pattern }).IsUnique();
             e.Property(x => x.Pattern).IsRequired().HasMaxLength(CategoryRule.PatternMax);
             e.HasOne<Portfolio>().WithMany().HasForeignKey(x => x.PortfolioId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ---------------------------------------------------------------- bank email
+        b.Entity<MailLink>(e =>
+        {
+            e.ToTable("MailLinks");
+            e.HasKey(x => x.PortfolioId);
+            e.Property(x => x.PortfolioId).ValueGeneratedNever();
+            e.Property(x => x.OwnerId).IsRequired().HasMaxLength(450);
+            e.Property(x => x.ClientId).IsRequired().HasMaxLength(200);
+            e.Property(x => x.ClientSecret).IsRequired().HasMaxLength(MailLink.SealedMax);
+            e.Property(x => x.RefreshToken).IsRequired().HasMaxLength(MailLink.SealedMax);
+            e.Property(x => x.Address).IsRequired().HasMaxLength(254);
+            e.Property(x => x.Problem).IsRequired().HasMaxLength(MailLink.ProblemMax);
+            e.Property(x => x.Version).IsConcurrencyToken();
+            e.HasOne<Portfolio>().WithOne().HasForeignKey<MailLink>(x => x.PortfolioId).OnDelete(DeleteBehavior.Cascade);
+            e.OwnsMany(x => x.Banks, s =>
+            {
+                s.ToTable("MailBanks");
+                s.WithOwner().HasForeignKey("PortfolioId");
+                s.HasKey("PortfolioId", nameof(MailBankSetting.Bank));
+                s.Property(x => x.Bank).ValueGeneratedNever();
+                s.Property(x => x.StatementPassword).IsRequired().HasMaxLength(MailLink.SealedMax);
+            });
+            e.Navigation(x => x.Banks).UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
+        b.Entity<MailMessage>(e =>
+        {
+            e.ToTable("MailMessages");
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.PortfolioId, x.MessageId }).IsUnique(); // no email is ever filed twice
+            e.Property(x => x.MessageId).IsRequired().HasMaxLength(64);
+            e.Property(x => x.Detail).IsRequired().HasMaxLength(MailMessage.DetailMax);
+            e.HasOne<Portfolio>().WithMany().HasForeignKey(x => x.PortfolioId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ---------------------------------------------------------------- market data (public, shared by all owners)
+        b.Entity<MarketCacheEntry>(e =>
+        {
+            e.ToTable("MarketCache");
+            e.HasKey(x => x.Feed);
+            e.Property(x => x.Feed).ValueGeneratedNever();
+            e.Property(x => x.Json).IsRequired();
+        });
+
+        b.Entity<DailyClose>(e =>
+        {
+            e.ToTable("DailyCloses");
+            e.HasKey(x => new { x.Market, x.Symbol, x.Day });
+            e.Property(x => x.Symbol).HasMaxLength(15);
         });
     }
 }

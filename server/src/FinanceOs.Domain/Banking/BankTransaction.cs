@@ -34,13 +34,16 @@ public sealed class BankTransaction
     /// <summary>Stable hash of what the bank printed; makes re-importing an overlapping statement a no-op.</summary>
     public string Fingerprint { get; private set; } = string.Empty;
 
+    /// <summary>The statement it came from. Null for a line read from an alert email, until a statement confirms it.</summary>
     public Guid? ImportId { get; private set; }
+    public bool FromAlert => ImportId is null;
 
     /// <summary>Stored so the database can filter by direction (SQLite cannot compare decimals).</summary>
     public bool IsCredit { get; private set; }
 
     public static BankTransaction Create(Account account, DateOnly postedOn, DateOnly valueOn, string? narration, string? counterparty,
-        decimal amount, decimal? balance, SpendCategory category, CategorySource source, Guid? importId, int occurrence = 0)
+        decimal amount, decimal? balance, SpendCategory category, CategorySource source, Guid? importId, int occurrence = 0,
+        string? reference = null)
     {
         ArgumentNullException.ThrowIfNull(account);
         if (amount == 0) throw new DomainException("amount", "A transaction must move money.");
@@ -61,7 +64,7 @@ public sealed class BankTransaction
             CategorySource = source,
             ImportId = importId,
         };
-        t.Fingerprint = FingerprintOf(postedOn, t.Amount, t.Balance, text, occurrence);
+        t.Fingerprint = FingerprintOf(postedOn, t.Amount, t.Balance, reference is null ? text : $"{text} {reference}", occurrence);
         return t;
     }
 

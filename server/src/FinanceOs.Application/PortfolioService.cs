@@ -10,7 +10,7 @@ namespace FinanceOs.Application;
 /// append ledger / FX / activity records → refresh this month's net-worth snapshot → commit atomically →
 /// notify open sessions → return the fresh dashboard. Rule violations become 400s, lost races 409s.
 /// </summary>
-public sealed class PortfolioService(IPortfolioStore store, IChangeNotifier notifier, TimeProvider clock)
+public sealed class PortfolioService(IPortfolioStore store, IChangeNotifier notifier, TimeProvider clock, Markets.MarketBoard board)
 {
     public async Task<DashboardDto> GetDashboardAsync(string ownerId, CancellationToken ct)
     {
@@ -43,7 +43,7 @@ public sealed class PortfolioService(IPortfolioStore store, IChangeNotifier noti
         RunAsync(actor, (p, _) => p.RemoveHolding(ticker), ct);
 
     public Task<Result<DashboardDto>> UpdatePricesAsync(Actor actor, PricesRequest r, CancellationToken ct) =>
-        r.Prices is null ? Invalid("prices", "Prices are required.") : RunAsync(actor, (p, _) => p.UpdatePrices(r.Prices), ct);
+        r.Prices is null ? Invalid("prices", "Prices are required.") : RunManyAsync(actor, (p, _) => p.UpdatePrices(r.Prices) is { } c ? [c] : null, ct, reprice: false);
 
     // ------------------------------------------------------------------ treasury
 
@@ -62,7 +62,61 @@ public sealed class PortfolioService(IPortfolioStore store, IChangeNotifier noti
         RunAsync(actor, (p, now) => p.SetBalances(r.NgnCash, r.UsdCash, r.Liabilities, r.Note, now), ct);
 
     public Task<Result<DashboardDto>> UpdateSettingsAsync(Actor actor, SettingsRequest r, CancellationToken ct) =>
-        r.UsdFeeRate is null ? Invalid("usdFeeRate", "Fee is required.") : RunAsync(actor, (p, _) => p.SetUsdFeeRate(r.UsdFeeRate.Value), ct);
+        r.UsdFeeRate is null && r.AutoPrices is null && r.NewsTopics is null && r.NewsMuted is null
+            ? Invalid("usdFeeRate", "Fee is required.")
+            : RunManyAsync(actor, (p, _) =>
+            {
+                var changes = new List<Change>();
+                if (r.UsdFeeRate is { } fee) changes.Add(p.SetUsdFeeRate(fee));
+                if (r.AutoPrices is { } auto && auto != p.AutoPrices) changes.Add(p.SetAutoPrices(auto));
+                if (r.NewsTopics is { } topics) changes.Add(p.SetNewsTopics(topics));
+                if (r.NewsMuted is { } muted) changes.Add(p.SetNewsMuted(muted));
+                return changes;
+            }, ct);
+
+    // ------------------------------------------------------------------ automatic prices
+
+    /// <summary>
+    /// Writes the latest feed prices into one owner's portfolio. Returns false when nothing moved or when the
+    /// owner saved something at the same moment; their change wins and the next refresh catches up.
+    /// </summary>
+    public async Task<bool> ApplyMarketAsync(string ownerId, CancellationToken ct)
+    {
+        var p = await store.GetAsync(ownerId, ct);
+        if (p is null) return false;
+        var now = clock.GetUtcNow();
+        var update = p.ApplyMarket(h => board.Find(h.Market, h.Ticker)?.Price, w => board.Find(w.Ticker)?.Price,
+            board.Fx?.NgnPerUsd, "ExchangeRate-API", now);
+        if (update is null) return false;
+        if (update.Fx is { } fx) store.Append(fx);
+        return await CommitQuietlyAsync(p, now, ct);
+    }
+
+    /// <summary>Sets Naira cash to what the owner's accounts hold after their bank emails moved a balance.</summary>
+    public async Task<bool> FollowAccountsAsync(string ownerId, decimal total, CancellationToken ct)
+    {
+        var p = await store.GetAsync(ownerId, ct);
+        if (p is null || !p.FollowAccounts(total)) return false;
+        var now = clock.GetUtcNow();
+        store.Append(ActivityEvent.Create(p.Id, now, "Gmail", $"Naira cash now ₦{p.NgnCash:N2}, from your accounts"));
+        return await CommitQuietlyAsync(p, now, ct);
+    }
+
+    private async Task<bool> CommitQuietlyAsync(Portfolio p, DateTimeOffset now, CancellationToken ct)
+    {
+        await RefreshSnapshotAsync(p, now, ct);
+        try
+        {
+            await store.SaveChangesAsync(ct);
+        }
+        catch (ConcurrencyConflictException)
+        {
+            return false;
+        }
+
+        notifier.Publish(p.OwnerId, p.Version);
+        return true;
+    }
 
     // ------------------------------------------------------------------ budget
 
@@ -143,7 +197,7 @@ public sealed class PortfolioService(IPortfolioStore store, IChangeNotifier noti
         RunManyAsync(actor, (p, now) => command(p, now) is { } c ? [c] : null, ct);
 
     private async Task<Result<DashboardDto>> RunManyAsync(
-        Actor actor, Func<Portfolio, DateTimeOffset, IReadOnlyList<Change>?> command, CancellationToken ct)
+        Actor actor, Func<Portfolio, DateTimeOffset, IReadOnlyList<Change>?> command, CancellationToken ct, bool reprice = true)
     {
         var p = await LoadOrCreateAsync(actor.OwnerId, ct);
         var now = clock.GetUtcNow();
@@ -159,6 +213,10 @@ public sealed class PortfolioService(IPortfolioStore store, IChangeNotifier noti
         }
 
         if (changes is null) return Result<DashboardDto>.NotFound();
+
+        // A name just added, or automatic prices just switched on, shows the market price now rather than at the next refresh.
+        // The dollar rate is left out: it moves on its own clock, with its own history entry.
+        if (reprice) p.ApplyMarket(h => board.Find(h.Market, h.Ticker)?.Price, w => board.Find(w.Ticker)?.Price, null, string.Empty, now);
 
         foreach (var c in changes)
         {

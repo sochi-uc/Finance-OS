@@ -1,0 +1,702 @@
+/* ==========================================================================
+   Accounts as cards, prices, and news. Loaded after app.css.
+   Spacing stays on 4/8/12/16/24. The bank cards are the only loud thing on a page:
+   everything around them is neutral, and colour elsewhere still means gain, loss or "look at this".
+   ========================================================================== */
+
+/* ---------------------------------------------------------------- bank cards */
+
+.accounts {
+  display: grid;
+  gap: var(--gap);
+  min-width: 0;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(228px, 1fr));
+  gap: 24px 16px;
+}
+.bankcard {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  border-radius: 14px;
+}
+.bankcard-face,
+.bankcard-ghost {
+  position: relative;
+  display: block;
+  aspect-ratio: 340 / 214;
+  border-radius: 6.5% / 10.3%;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12), 0 14px 26px -16px light-dark(rgb(16 24 40 / 0.5), rgb(0 0 0 / 0.9));
+  transition: transform 220ms var(--ease-out), box-shadow 220ms var(--ease-out);
+}
+.bankcard-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+}
+/* White cards need an edge on white; dark ones need a lit rim on black. */
+.bankcard-edge {
+  stroke: light-dark(rgb(0 0 0 / 0.14), rgb(255 255 255 / 0.2));
+}
+@media (hover: hover) {
+  .bankcard:hover .bankcard-face {
+    transform: translateY(-3px);
+  }
+}
+.bankcard:active .bankcard-face {
+  transform: scale(0.985);
+}
+.bankcard:focus-visible {
+  outline: none;
+}
+.bankcard:focus-visible .bankcard-face {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+.bankcard.is-on .bankcard-face {
+  box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--accent), 0 14px 26px -16px rgb(0 0 0 / 0.5);
+}
+.bankcard-tick {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: #fff;
+  background: light-dark(#4f46e5, #5b52e8);
+  box-shadow: 0 0 0 3px var(--bg);
+}
+.bankcard-caption {
+  display: grid;
+  gap: 2px;
+  padding: 0 4px;
+  min-width: 0;
+}
+.bankcard-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 560;
+  color: var(--text-2);
+}
+.bankcard-balance {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.bankcard-date {
+  font-size: 12px;
+  color: var(--text-3);
+}
+.bankcard--add .bankcard-face {
+  display: grid;
+  place-items: center;
+  color: var(--text-3);
+  background: var(--fill-1);
+  border: 1.5px dashed var(--hairline-strong);
+  box-shadow: none;
+}
+.bankcard--add:hover .bankcard-face {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.bankcard-ghost,
+.bankcard-ghost-line {
+  background: var(--fill-2);
+  box-shadow: none;
+  animation: ghost 1.4s ease-in-out infinite alternate;
+}
+.bankcard-ghost-line {
+  display: block;
+  width: 55%;
+  height: 16px;
+  margin: 14px 4px 38px;
+  border-radius: 6px;
+}
+@keyframes ghost {
+  to {
+    opacity: 0.45;
+  }
+}
+
+/* Lettering inside the art, in the card's own 340 x 214 space */
+.bankcard-digits {
+  font: 600 19px var(--font-mono);
+  letter-spacing: 0.06em;
+}
+.bankcard-small {
+  font: 560 13px var(--font);
+}
+.bankcard-uba {
+  font: italic 800 30px var(--font-display);
+}
+.bankcard-access {
+  font: italic 700 27px var(--font-display);
+}
+.bankcard-opay {
+  font: 800 30px var(--font-display);
+}
+.bankcard-verve {
+  font: italic 800 21px var(--font-display);
+}
+.bankcard-debit {
+  font: 700 11px var(--font);
+  letter-spacing: 0.06em;
+}
+.bankcard-plain {
+  font: 700 23px var(--font-display);
+}
+
+.account-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  padding: 16px 24px;
+}
+.account-bar-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.section-title {
+  margin: 24px 4px 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* ---------------------------------------------------------------- freshness */
+
+.fresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-3);
+}
+.fresh--stale {
+  color: var(--warn);
+}
+.is-spinning {
+  animation: spin 0.9s linear infinite;
+}
+.card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+}
+.day-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--text-2);
+}
+
+/* ---------------------------------------------------------------- markets */
+
+.board {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: var(--gap);
+}
+.board-index {
+  min-height: 292px;
+}
+.board-value {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 4px;
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+.board-value .delta {
+  letter-spacing: 0;
+  font-family: var(--font);
+}
+.board-wait {
+  display: grid;
+  place-items: center;
+  min-height: 244px;
+  text-align: center;
+}
+.board-side {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+}
+.fact-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.movers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+.movers .sub-head {
+  margin: 0 0 4px;
+}
+.mover-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.mover-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.research {
+  align-content: start;
+}
+.research > span,
+.research-id,
+.research-price > span {
+  min-width: 0;
+}
+.research-id {
+  display: grid;
+  gap: 2px;
+}
+.research-ticker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.research-price {
+  flex: none;
+  align-content: start;
+  gap: 4px;
+}
+.research-range,
+.range,
+.range-track {
+  display: block;
+}
+.research-old,
+.level-note {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: 8px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--warn);
+}
+.research-old svg,
+.level-note svg {
+  margin-top: 2px;
+}
+.level-note {
+  padding: 12px 16px;
+  border-radius: var(--r-card);
+  font-size: 13.5px;
+  background: color-mix(in oklab, var(--warn) 10%, transparent);
+}
+
+/* ---------------------------------------------------------------- news */
+
+.news-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 8px;
+}
+.news li + li {
+  border-top: 1px solid var(--hairline);
+}
+.news-item {
+  display: grid;
+  gap: 4px;
+  margin: 0 -8px;
+  padding: 16px 8px;
+  border-radius: var(--r-control);
+  color: var(--text);
+}
+.news-item:hover {
+  background: var(--fill-1);
+}
+.news-item:hover .news-title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+.news-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.news-title {
+  max-width: 72ch;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.news-out {
+  margin-left: 6px;
+  vertical-align: -1px;
+  color: var(--text-3);
+}
+.news-summary {
+  display: -webkit-box;
+  max-width: 78ch;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.news--compact .news-item {
+  padding: 12px 8px;
+}
+.news--compact .news-title {
+  font-size: 14px;
+}
+.news + .btn--block {
+  margin-top: 12px;
+}
+
+/* ---------------------------------------------------------------- positions on a phone */
+
+.holdings-list {
+  display: none;
+}
+.holding-item + .holding-item {
+  border-top: 1px solid var(--hairline);
+}
+.holding-item summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 12px 16px;
+  list-style: none;
+  cursor: pointer;
+}
+.holding-item summary::-webkit-details-marker {
+  display: none;
+}
+.holding-item summary:focus-visible {
+  outline-offset: -3px;
+}
+.holding-body {
+  display: grid;
+  gap: 12px;
+  padding: 0 16px 16px;
+}
+.holding-body .facts > div {
+  min-height: 40px;
+}
+.holding-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------------------------------------------------------------- feeds in settings */
+
+.feeds li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--hairline);
+}
+.feeds a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  font-size: 13px;
+}
+.feeds a:hover {
+  text-decoration: underline;
+}
+
+/* ---------------------------------------------------------------- smaller screens */
+
+@media (max-width: 1000px) {
+  .board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  /* The rail runs to both screen edges, and a slice of the next card says there is more. */
+  .cards {
+    display: flex;
+    gap: 12px;
+    margin: 0 -18px;
+    padding: 10px 18px 6px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scroll-padding: 18px;
+    scrollbar-width: none;
+  }
+  .cards::-webkit-scrollbar {
+    display: none;
+  }
+  .cards > li {
+    flex: 0 0 min(78%, 320px);
+    scroll-snap-align: start;
+  }
+  .account-bar {
+    padding: 16px;
+  }
+  .account-bar .row-actions {
+    width: 100%;
+  }
+  .account-bar .row-actions .btn {
+    flex: 1 1 auto;
+  }
+  .board-value {
+    font-size: 28px;
+  }
+  .holdings-table {
+    display: none;
+  }
+  .holdings-list {
+    display: block;
+  }
+}
+
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-right: 4px;
+}
+.price-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  padding: 16px 24px;
+}
+.price-status .fresh {
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* ---------------------------------------------------------------- corrections to the base layer */
+
+.page {
+  /* One column that may shrink: without this, a wide child stretches the page past the screen. */
+  grid-template-columns: minmax(0, 1fr);
+}
+.card--flush {
+  padding: 0;
+}
+.wallet {
+  grid-template-rows: auto auto auto 1fr;
+}
+.wallet-actions {
+  grid-row: 4;
+  align-self: end;
+  margin-top: 12px;
+}
+.board-side {
+  grid-template-columns: minmax(0, 1fr);
+}
+.movers {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.board-index {
+  min-width: 0;
+}
+.board-side .facts dt {
+  font-size: 14px;
+}
+.research-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pill--warn {
+  color: var(--warn);
+  background: color-mix(in oklab, var(--warn) 14%, transparent);
+}
+.news-meta .news-out {
+  margin-left: auto;
+}
+.hero-empty svg {
+  flex: none;
+}
+.kpi-value,
+.hero-change .money {
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- overview */
+
+.col {
+  display: grid;
+  gap: var(--gap);
+  align-content: start;
+  min-width: 0;
+}
+.split {
+  display: flex;
+  gap: 2px;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 6px;
+}
+.split > span {
+  min-width: 3px;
+}
+.split-list {
+  display: grid;
+  margin-top: 12px;
+}
+.split-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(84px, auto);
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  font-size: 14px;
+}
+.split-list li + li {
+  border-top: 1px solid var(--hairline);
+}
+.split-list .legend-value {
+  text-align: right;
+}
+.row > .money {
+  flex: none;
+}
+
+/* ---------------------------------------------------------------- positions table */
+
+.table .weight {
+  display: grid;
+  grid-template-columns: 48px auto;
+  align-items: center;
+  justify-content: end;
+  gap: 8px;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.weight .meter {
+  height: 4px;
+}
+
+@media (max-width: 720px) {
+  .kpi-value {
+    font-size: 21px;
+  }
+  .kpis {
+    gap: 8px;
+  }
+  .hero-value {
+    font-size: clamp(32px, 10.5vw, 44px);
+  }
+  .hero-stat {
+    text-align: left;
+  }
+  .price-status {
+    padding: 16px;
+  }
+  .price-status .row-actions,
+  .price-status .row-actions .btn {
+    flex: 1 1 auto;
+  }
+  .toolbar > .seg {
+    width: 100%;
+  }
+  .toolbar .seg-item {
+    padding: 0 6px;
+  }
+  .setting {
+    padding: 8px 0;
+  }
+}
+
+/* ---------------------------------------------------------------- fit and finish */
+
+.cards {
+  position: relative; /* keeps the screen-reader text inside the scroller, not hanging off the page */
+}
+.kpi {
+  align-content: start;
+}
+.setting {
+  padding: 12px 0;
+}
+.setting:last-child {
+  padding-bottom: 0;
+}
+.holdings-table .table th,
+.holdings-table .table td {
+  padding-inline: 10px;
+}
+.holdings-table .table tr > :first-child {
+  padding-left: 24px;
+}
+.holdings-table .table tr > :last-child {
+  padding-right: 16px;
+}
+.board-side .movers {
+  gap: 16px;
+}
+.board-side .mover-list li {
+  font-size: 12.5px;
+}
+@media (max-width: 720px) {
+  .page-head {
+    flex-wrap: wrap;
+  }
+  .page-head > div:first-child {
+    flex: 1 1 0;
+    min-width: 180px;
+  }
+  .page-actions .btn {
+    padding: 0 14px;
+  }
+  .toolbar .seg {
+    grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  }
+}

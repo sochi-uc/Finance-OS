@@ -14,6 +14,26 @@ export function windowStart(lastOn: string | null, range: Range): string | undef
   return d.toISOString().slice(0, 10)
 }
 
+/** Just the accounts, for pages that show the cards without the statement analysis. Null while loading or if they failed. */
+export function useAccounts(): Account[] | null {
+  const [accounts, setAccounts] = useState<Account[] | null>(null)
+  useEffect(() => {
+    let c = new AbortController()
+    const load = () => {
+      c.abort()
+      c = new AbortController()
+      api.accounts(c.signal).then(setAccounts, () => {})
+    }
+    load()
+    window.addEventListener(BANKING_EVENT, load)
+    return () => {
+      c.abort()
+      window.removeEventListener(BANKING_EVENT, load)
+    }
+  }, [])
+  return accounts
+}
+
 /**
  * Server-side read models for the Money view: accounts, the cashflow analysis and the reconcile report.
  * Refetches when bank data changes anywhere (SSE "banking", relayed as a window event) and after every

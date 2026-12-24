@@ -14,6 +14,9 @@ internal static class AuthEndpoints
 
     public sealed record RegisterRequest(string? Email, string? Password, string? DisplayName);
     public sealed record LoginRequest(string? Email, string? Password);
+    public sealed record OptionsDto(bool Registration);
+    public sealed record ProfileRequest(string? DisplayName);
+    public sealed record PasswordRequest(string? Current, string? Next);
     public sealed record MeResponse(string Email, string DisplayName);
 
     public static void MapAuthEndpoints(this IEndpointRouteBuilder app)
@@ -24,6 +27,12 @@ internal static class AuthEndpoints
         group.MapPost("/login", LoginAsync).AllowAnonymous().RequireRateLimiting(RateLimitPolicy);
         group.MapPost("/logout", LogoutAsync);
         group.MapGet("/me", MeAsync);
+        group.MapGet("/options", (IConfiguration config) => new OptionsDto(config.GetValue("Auth:AllowRegistration", true))).AllowAnonymous();
+
+        // Account changes need the browser session (an API key can't take the account over), and guessing the
+        // current password is throttled like signing in.
+        group.MapPut("/profile", ProfileAsync).RequireAuthorization(PortfolioEndpoints.KeysPolicy);
+        group.MapPost("/password", PasswordAsync).RequireAuthorization(PortfolioEndpoints.KeysPolicy).RequireRateLimiting(RateLimitPolicy);
     }
 
     private static async Task<Results<Ok<MeResponse>, ValidationProblem, ProblemHttpResult>> RegisterAsync(
@@ -120,6 +129,47 @@ internal static class AuthEndpoints
             ? TypedResults.Unauthorized()
             : TypedResults.Ok(new MeResponse(user.Email!, user.DisplayName));
     }
+
+    private static async Task<Results<Ok<MeResponse>, ValidationProblem, UnauthorizedHttpResult>> ProfileAsync(
+        ProfileRequest body, HttpContext http, UserManager<AppUser> users, SignInManager<AppUser> signIn)
+    {
+        var name = body.DisplayName?.Trim() ?? string.Empty;
+        if (name.Length is 0 or > 60) return Invalid("displayName", "Your name must be 1 to 60 characters.");
+        if (await users.GetUserAsync(http.User) is not { } user) return TypedResults.Unauthorized();
+        user.DisplayName = name;
+        await users.UpdateAsync(user);
+        await signIn.RefreshSignInAsync(user); // the cookie carries the name shown in the activity feed
+        return TypedResults.Ok(new MeResponse(user.Email!, name));
+    }
+
+    /// <summary>Changing the password also ends every other signed-in session, within five minutes.</summary>
+    private static async Task<Results<NoContent, ValidationProblem, UnauthorizedHttpResult>> PasswordAsync(
+        PasswordRequest body, HttpContext http, UserManager<AppUser> users, SignInManager<AppUser> signIn, ILogger<PasswordRequest> log)
+    {
+        var current = body.Current ?? string.Empty;
+        var next = body.Next ?? string.Empty;
+        if (current.Length is 0 or > PasswordMax) return Invalid("current", "Enter your current password.");
+        if (next.Length > PasswordMax) return Invalid("next", $"Password must be at most {PasswordMax} characters.");
+        if (await users.GetUserAsync(http.User) is not { } user) return TypedResults.Unauthorized();
+
+        // The same lockout as signing in, so a stolen session can't be used to guess the password.
+        var check = await signIn.CheckPasswordSignInAsync(user, current, lockoutOnFailure: true);
+        if (!check.Succeeded)
+        {
+            log.LogWarning("Password change refused for user {UserId} (lockedOut={LockedOut})", user.Id, check.IsLockedOut);
+            return Invalid("current", check.IsLockedOut ? "Too many tries. Wait 15 minutes." : "That isn't your current password.");
+        }
+
+        if (current == next) return Invalid("next", "Choose a password you aren't using now.");
+        var result = await users.ChangePasswordAsync(user, current, next);
+        if (!result.Succeeded) return Invalid("next", result.Errors.First().Description);
+        await signIn.RefreshSignInAsync(user);
+        log.LogInformation("Password changed for user {UserId}", user.Id);
+        return TypedResults.NoContent();
+    }
+
+    private static ValidationProblem Invalid(string field, string message) =>
+        TypedResults.ValidationProblem(new Dictionary<string, string[]> { [field] = [message] });
 
     private static ProblemHttpResult Unauthorized() =>
         TypedResults.Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Sign-in failed", detail: InvalidCredentials);

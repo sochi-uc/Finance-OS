@@ -6,7 +6,12 @@ import type {
   Cashflow,
   Dashboard,
   ImportResult,
+  Listed,
+  MailBankKey,
+  MailView,
   Market,
+  MarketData,
+  NewsFeed,
   ProblemDetails,
   Reconcile,
   Recategorised,
@@ -43,7 +48,7 @@ function messageFor(status: number, p: ProblemDetails | null): string {
   if (first) return first
   if (p?.detail) return p.detail
   if (status === 0) return 'You appear to be offline.'
-  if (status === 429) return 'Too many requests — give it a moment.'
+  if (status === 429) return 'Too many tries. Give it a minute.'
   if (status === 403) return 'Not allowed.'
   return p?.title ?? `Request failed (${status}).`
 }
@@ -97,6 +102,9 @@ export const api = {
   login: (email: string, password: string) => post<User>('/auth/login', { email, password }),
   register: (email: string, password: string, displayName: string) => post<User>('/auth/register', { email, password, displayName }),
   logout: () => post<void>('/auth/logout'),
+  authOptions: () => request<{ registration: boolean }>('/auth/options'),
+  rename: (displayName: string) => put<User>('/auth/profile', { displayName }),
+  changePassword: (current: string, next: string) => post<void>('/auth/password', { current, next }),
 
   portfolio: (signal?: AbortSignal) => request<Dashboard>('/portfolio', { signal }),
 
@@ -111,7 +119,7 @@ export const api = {
   fundUsd: (b: { usd: number; rate?: number; feeNgn?: number; historical?: boolean; note?: string }) => post('/usd/fund', b),
   convertUsd: (b: { usd: number; rate?: number; note?: string }) => post('/usd/convert', b),
   balances: (b: { ngnCash?: number; usdCash?: number; liabilities?: number; note?: string }) => put('/balances', b),
-  settings: (usdFeeRate: number) => put('/settings', { usdFeeRate }),
+  settings: (s: { usdFeeRate?: number; autoPrices?: boolean; newsTopics?: string[]; newsMuted?: string[] }) => put('/settings', s),
 
   addBudget: (b: { category: BudgetCategory; item: string; amount: number; notes?: string }) => post('/budget', b),
   updateBudget: (id: string, b: { category: BudgetCategory; item: string; amount: number; notes?: string }) => put(`/budget/${id}`, b),
@@ -143,6 +151,22 @@ export const api = {
   reclassify: () => post<{ checked: number; changed: number }>('/transactions/reclassify'),
   cashflow: (f: { account?: string; from?: string; to?: string }, signal?: AbortSignal) => request<Cashflow>(`/cashflow${query(f)}`, { signal }),
   reconcile: (signal?: AbortSignal) => request<Reconcile>('/reconcile', { signal }),
+
+  // Market: read-only views of what the server fetched by itself, plus a nudge to check now.
+  market: (signal?: AbortSignal) => request<MarketData>('/market', { signal }),
+  news: (signal?: AbortSignal) => request<NewsFeed>('/news', { signal }),
+  listed: () => request<Listed[]>('/market/listed'),
+  refreshMarket: () => post<{ started: boolean }>('/market/refresh'),
+
+  // Bank email: connect Gmail and choose what to read. Secrets go in and never come back.
+  mail: (signal?: AbortSignal) => request<MailView>('/mail', { signal }),
+  mailClient: (clientId: string, clientSecret: string) => put<MailView>('/mail/google', { clientId, clientSecret: clientSecret || undefined }),
+  mailConnect: () => post<{ url: string }>('/mail/google/connect'),
+  mailDisconnect: () => del<MailView>('/mail/google'),
+  mailBank: (key: MailBankKey, b: { alerts?: boolean; statements?: boolean; accountId: string | null; password?: string; forgetPassword?: boolean }) =>
+    put<MailView>(`/mail/banks/${key}`, b),
+  mailOptions: (o: { followCash: boolean }) => put<MailView>('/mail/options', o),
+  mailCheck: () => post<{ started: boolean }>('/mail/check'),
 
   keys: () => request<ApiKey[]>('/keys'),
   createKey: (name: string, readOnly: boolean) => post<{ key: ApiKey; secret: string }>('/keys', { name, readOnly }),

@@ -29,5 +29,6 @@ public static class Wire
     }
 
     public static TransactionDto ToDto(BankTransaction t, string accountName) => new(
-        t.Id, t.AccountId, accountName, t.PostedOn, t.Narration, t.Counterparty, t.Amount, t.Balance, Key(t.Category), Key(t.CategorySource));
+        t.Id, t.AccountId, accountName, t.PostedOn, t.Narration, t.Counterparty, t.Amount, t.Balance, Key(t.Category), Key(t.CategorySource),
+        t.FromAlert);
 }

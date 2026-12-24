@@ -16,6 +16,8 @@ public sealed class AppFactory : WebApplicationFactory<Program>
         builder.UseSetting("ConnectionStrings:Finance", $"Data Source={_dbPath};Pooling=False");
         builder.UseSetting("RateLimiting:AuthPermitPerMinute", "1000");
         builder.UseSetting("Backup:Enabled", "false");
+        builder.UseSetting("Mail:Enabled", "false");
+        builder.UseSetting("Market:Enabled", "false"); // tests never touch the network
     }
 
     /// <summary>Browser-like: keeps cookies and sends the CSRF header the SPA sends.</summary>

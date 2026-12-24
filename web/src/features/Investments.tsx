@@ -1,27 +1,39 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { api } from '../api/client'
 import type { Holding } from '../api/types'
-import { money, ngn, qty, signed, tone } from '../lib/format'
+import { money, ngn, pct, qty, signed, tone } from '../lib/format'
 import { useApp } from '../state/actions'
+import { dayMove } from '../state/dayMove'
 import { Card, Delta, Empty, Money, Segmented } from '../ui/Bits'
+import { Fresh, RefreshButton } from '../ui/Fresh'
 import Icon from '../ui/Icon'
 
 type Filter = 'all' | 'NGX' | 'US'
-type Sort = 'value' | 'pnl' | 'name'
+type Sort = 'value' | 'day' | 'pnl' | 'name'
 
 export default function Investments() {
-  const { data, open, run, toast } = useApp()
+  const { data, market, open, run, toast } = useApp()
+  const { quote } = market
   const [filter, setFilter] = useState<Filter>('all')
   const [sort, setSort] = useState<Sort>('value')
 
   const rows = useMemo(() => {
     const list = data.holdings.filter((h) => filter === 'all' || h.market === filter)
-    return [...list].sort((a, b) => (sort === 'name' ? a.ticker.localeCompare(b.ticker) : sort === 'pnl' ? b.pnlPct - a.pnlPct : b.valueNgn - a.valueNgn))
-  }, [data.holdings, filter, sort])
+    const moved = (h: Holding) => quote(h.ticker, h.market)?.changePct ?? Number.NEGATIVE_INFINITY
+    return [...list].sort((a, b) => {
+      if (sort === 'name') return a.ticker.localeCompare(b.ticker)
+      if (sort === 'pnl') return b.pnlPct - a.pnlPct
+      if (sort === 'day' && moved(a) !== moved(b)) return moved(b) - moved(a)
+      return b.valueNgn - a.valueNgn
+    })
+  }, [data.holdings, filter, sort, quote])
 
   const value = rows.reduce((s, h) => s + h.valueNgn, 0)
   const cost = rows.reduce((s, h) => s + (h.currency === 'USD' ? h.costBasis * data.settings.fxRate : h.costBasis), 0)
   const pnl = value - cost
+  const day = dayMove(rows, data.settings.fxRate, quote)
+  const typed = data.holdings.filter((h) => !quote(h.ticker, h.market))
+  const auto = data.settings.autoPrices
 
   const remove = (h: Holding) =>
     open({
@@ -48,11 +60,16 @@ export default function Investments() {
             </span>{' '}
             unrealized
           </p>
+          {day && (
+            <p className="day-line">
+              <span className={`strong tone-${tone(day.amount)}`}>
+                <Money>{signed(day.amount, ngn)}</Money> <span className="num">({pct(day.pct)})</span>
+              </span>
+              <span>{day.label}</span>
+            </p>
+          )}
         </div>
         <div className="page-actions">
-          <button type="button" className="btn" onClick={() => open({ kind: 'prices' })} disabled={!data.holdings.length}>
-            <Icon name="swap" size={16} /> Update prices
-          </button>
           <button type="button" className="btn" onClick={() => open({ kind: 'trade', side: 'sell' })} disabled={!data.holdings.length}>
             Sell
           </button>
@@ -79,6 +96,7 @@ export default function Investments() {
           onChange={setSort}
           options={[
             { value: 'value', label: 'Value' },
+            { value: 'day', label: 'Day' },
             { value: 'pnl', label: 'Return' },
             { value: 'name', label: 'A–Z' },
           ]}
@@ -105,18 +123,18 @@ export default function Investments() {
         </Card>
       ) : (
         <Card className="card--flush">
-          <div className="table-wrap">
+          <HoldingList rows={rows} remove={remove} />
+          <div className="table-wrap holdings-table">
             <table className="table">
               <caption className="sr-only">Holdings</caption>
               <thead>
                 <tr>
                   <th scope="col">Asset</th>
                   <th scope="col" className="r">Units</th>
-                  <th scope="col" className="r hide-sm">Avg cost</th>
                   <th scope="col" className="r">Price</th>
+                  <th scope="col" className="r nowrap">{day?.label ?? 'Day'}</th>
                   <th scope="col" className="r">Value</th>
                   <th scope="col" className="r">Return</th>
-                  <th scope="col" className="r hide-sm">Weight</th>
                   <th scope="col"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
@@ -134,22 +152,24 @@ export default function Investments() {
                     </th>
                     <td className="r num">
                       <Money>{qty(h.units)}</Money>
+                      <span className="row-sub">at {money(h.avgCost, h.currency, true)}</span>
                     </td>
-                    <td className="r num hide-sm">{money(h.avgCost, h.currency, true)}</td>
                     <td className="r num">{money(h.price, h.currency, true)}</td>
                     <td className="r">
+                      <DayCell h={h} />
+                    </td>
+                    <td className="r">
                       <Money className="strong">{money(h.marketValue, h.currency)}</Money>
-                      {h.currency === 'USD' && <Money className="row-sub">{ngn(h.valueNgn)}</Money>}
+                      <span className="weight" title="Share of your investments">
+                        <span className="meter" aria-hidden="true">
+                          <span style={{ inlineSize: `${Math.min(100, h.weightPct)}%` }} />
+                        </span>
+                        <span className="num">{h.weightPct.toFixed(1)}%</span>
+                      </span>
                     </td>
                     <td className="r">
                       <Delta value={h.pnlPct} size="sm" />
                       <Money className={`row-sub tone-${tone(h.pnl)}`}>{signed(h.pnl, (x) => money(x, h.currency))}</Money>
-                    </td>
-                    <td className="r hide-sm">
-                      <span className="weight">
-                        <span className="weight-bar" style={{ inlineSize: `${Math.min(100, h.weightPct)}%` }} />
-                        <span className="num">{h.weightPct.toFixed(1)}%</span>
-                      </span>
                     </td>
                     <td className="r">
                       <span className="row-actions">
@@ -174,6 +194,27 @@ export default function Investments() {
           </div>
         </Card>
       )}
+
+      {data.holdings.length > 0 && (
+        <div className="card price-status">
+          <div className="account-bar-main">
+            <Fresh feed="ngx" prefix="NGX prices" />
+            <span className="muted small">
+              {!auto
+                ? 'Automatic prices are off in Settings, so every price is the one you typed.'
+                : typed.length === 0
+                  ? 'Every position follows its exchange.'
+                  : `No exchange price for ${typed.map((h) => h.ticker).join(', ')}, so ${typed.length === 1 ? 'it keeps' : 'they keep'} the price you typed.`}
+            </span>
+          </div>
+          <div className="row-actions">
+            <RefreshButton />
+            <button type="button" className="btn" onClick={() => open({ kind: 'prices' })}>
+              <Icon name="pencil" size={15} /> Type a price
+            </button>
+          </div>
+        </div>
+      )}
       {data.holdings.some((h) => h.strategy) && (
         <Card title="Why you own them">
           <ul className="strategies">
@@ -188,6 +229,80 @@ export default function Investments() {
           </ul>
         </Card>
       )}
+    </div>
+  )
+}
+
+/** The latest session's move on one position, in percent and money. */
+function DayCell({ h }: { h: Holding }) {
+  const { market } = useApp()
+  const q = market.quote(h.ticker, h.market)
+  if (!q) return <span className="muted small">typed price</span>
+  return (
+    <>
+      <Delta value={q.changePct} size="sm" />
+      <Money className={`row-sub tone-${tone(q.change)}`}>{signed(h.units * q.change, (x) => money(x, h.currency))}</Money>
+    </>
+  )
+}
+
+/** Phones: value and the day's move on one line, everything else a tap away. Nothing scrolls sideways. */
+function HoldingList({ rows, remove }: { rows: Holding[]; remove: (h: Holding) => void }) {
+  const { open } = useApp()
+  const fact = (label: string, value: ReactNode) => (
+    <div>
+      <dt>{label}</dt>
+      <dd className="num">{value}</dd>
+    </div>
+  )
+  return (
+    <div className="holdings-list">
+      {rows.map((h) => (
+        <details key={h.ticker} className="holding-item">
+          <summary>
+            <span className={`ticker-badge ticker-badge--${h.market.toLowerCase()}`}>{h.ticker.slice(0, 4)}</span>
+            <span className="row-main">
+              <span className="row-title">{h.ticker}</span>
+              <span className="row-sub">
+                <Money>{qty(h.units)}</Money> at {money(h.price, h.currency, true)}
+              </span>
+            </span>
+            <span className="row-end">
+              <Money className="row-title">{money(h.marketValue, h.currency)}</Money>
+              <DayCell h={h} />
+            </span>
+          </summary>
+          <div className="holding-body">
+            <dl className="facts">
+              {fact('Name', h.name)}
+              {fact('Average cost', money(h.avgCost, h.currency, true))}
+              {fact(
+                'Return',
+                <span className="fact-pair">
+                  <Money className={`tone-${tone(h.pnl)}`}>{signed(h.pnl, (x) => money(x, h.currency))}</Money>
+                  <Delta value={h.pnlPct} size="sm" />
+                </span>,
+              )}
+              {h.currency === 'USD' && fact('In naira', <Money>{ngn(h.valueNgn)}</Money>)}
+              {fact('Share of portfolio', `${h.weightPct.toFixed(1)}%`)}
+            </dl>
+            <div className="holding-actions">
+              <button type="button" className="btn btn--primary" onClick={() => open({ kind: 'trade', side: 'buy', holding: h })}>
+                Buy
+              </button>
+              <button type="button" className="btn" onClick={() => open({ kind: 'trade', side: 'sell', holding: h })}>
+                Sell
+              </button>
+              <button type="button" className="icon-btn" onClick={() => open({ kind: 'holding', holding: h })} aria-label={`Edit ${h.ticker}`}>
+                <Icon name="pencil" size={17} />
+              </button>
+              <button type="button" className="icon-btn" onClick={() => remove(h)} aria-label={`Remove ${h.ticker}`}>
+                <Icon name="trash" size={17} />
+              </button>
+            </div>
+          </div>
+        </details>
+      ))}
     </div>
   )
 }

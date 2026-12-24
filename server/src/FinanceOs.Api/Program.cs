@@ -228,6 +228,8 @@ app.MapHealthChecks("/healthz/ready", new HealthCheckOptions
 app.MapAuthEndpoints();
 app.MapPortfolioEndpoints();
 app.MapBankingEndpoints();
+app.MapMarketEndpoints();
+app.MapMailEndpoints();
 app.MapFallback("/api/{**path}", () => Results.NotFound()).AllowAnonymous();
 app.MapFallbackToFile("index.html", spaFiles).AllowAnonymous();
 

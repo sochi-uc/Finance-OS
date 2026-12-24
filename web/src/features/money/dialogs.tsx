@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react'
 import { api, ApiError } from '../../api/client'
 import type { Account, AccountKind, Currency, ImportResult } from '../../api/types'
-import { parseAmount } from '../../lib/format'
+import { parseAmount, typed } from '../../lib/format'
 import { useApp, useSubmit } from '../../state/actions'
 import { Field, Money, Segmented } from '../../ui/Bits'
 import Dialog, { FormDialog } from '../../ui/Dialog'
 import Icon from '../../ui/Icon'
+import { AmountInput, FileDrop, SecretInput } from '../../ui/inputs'
 import Select from '../../ui/Select'
 import { KIND, amount, fullDate } from './labels'
 
@@ -29,7 +30,7 @@ export function AccountDialog({ account, onClose, onDone }: { account?: Account;
   const [kind, setKind] = useState<AccountKind>(account?.kind ?? 'bank')
   const [currency, setCurrency] = useState<Currency>(account?.currency ?? 'NGN')
   const [mask, setMask] = useState(account?.mask ?? '')
-  const [balance, setBalance] = useState(account && account.transactions === 0 && account.balance ? String(account.balance) : '')
+  const [balance, setBalance] = useState(account && account.transactions === 0 && account.balance ? typed(account.balance) : '')
   const { busy, errors, submit } = useSubmit()
   const first = useRef<HTMLInputElement>(null)
   const fromStatements = !!account && account.transactions > 0
@@ -95,7 +96,7 @@ export function AccountDialog({ account, onClose, onDone }: { account?: Account;
         <p className="field-hint">The balance comes from your latest statement ({amount(account.balance, account.currency)}{account.balanceAsOf ? ` on ${fullDate(account.balanceAsOf)}` : ''}).</p>
       ) : (
         <Field label="Current balance" hint="Optional. Importing a statement fills this in for you." error={errors.balance}>
-          <input className="input num" inputMode="decimal" value={balance} onChange={(e) => setBalance(e.target.value)} placeholder="0" />
+          <AmountInput sign={currency === 'USD' ? '$' : '₦'} value={balance} onChange={setBalance} placeholder="0" />
         </Field>
       )}
     </FormDialog>
@@ -113,7 +114,6 @@ export function ImportDialog({ accounts, preselect, onClose, onDone }: { account
   const [password, setPassword] = useState('')
   const [result, setResult] = useState<ImportResult | null>(null)
   const { busy, errors, setErrors, submit } = useSubmit()
-  const fileRef = useRef<HTMLInputElement>(null)
   const isPdf = !!file && /\.pdf$/i.test(file.name)
   const tooBig = !!file && file.size > MAX_BYTES
 
@@ -133,7 +133,6 @@ export function ImportDialog({ accounts, preselect, onClose, onDone }: { account
               onClick={() => {
                 setResult(null)
                 setFile(null)
-                if (fileRef.current) fileRef.current.value = ''
               }}
             >
               Import another
@@ -149,13 +148,19 @@ export function ImportDialog({ accounts, preselect, onClose, onDone }: { account
             <Icon name={result.verified ? 'check' : 'alert'} size={18} stroke={2} />
             {result.verified
               ? `All ${result.lines} lines match the bank’s printed totals.`
-              : 'Some lines don’t match the bank’s totals. They were saved, so you can review them under Reconcile.'}
+              : 'Some lines don’t match the bank’s totals. They were saved, so you can review them under Checks.'}
           </p>
           <dl className="summary">
             <div>
               <dt>New transactions</dt>
               <dd className="num strong">{result.added}</dd>
             </div>
+            {result.confirmed > 0 && (
+              <div>
+                <dt>Alerts this statement confirmed</dt>
+                <dd className="num">{result.confirmed}</dd>
+              </div>
+            )}
             {result.skipped > 0 && (
               <div>
                 <dt>Already imported</dt>
@@ -220,21 +225,27 @@ export function ImportDialog({ accounts, preselect, onClose, onDone }: { account
           <Select label="Account" value={accountId} onChange={setAccountId} options={accounts.map((a) => ({ value: a.id, label: a.name, hint: a.mask ? `•••• ${a.mask}` : a.institution }))} />
         </Field>
       )}
-      <Field label="Statement file" error={errors.file ?? (tooBig ? 'That file is over 10 MB.' : undefined)} hint="PDF or CSV, up to 10 MB">
-        <input
-          ref={fileRef}
-          className="input input--file"
-          type="file"
+      <div className={`field${errors.file || tooBig ? ' has-error' : ''}`}>
+        <span className="field-label">Statement file</span>
+        <FileDrop
+          file={file}
           accept=".pdf,.csv,application/pdf,text/csv"
-          onChange={(e) => {
-            setFile(e.target.files?.[0] ?? null)
+          label="Drop the statement here, or tap to choose"
+          note="PDF or CSV, up to 10 MB"
+          onFile={(f) => {
+            setFile(f)
             setErrors({})
           }}
         />
-      </Field>
+        {(errors.file || tooBig) && (
+          <span className="field-error" role="alert">
+            {errors.file ?? 'That file is over 10 MB.'}
+          </span>
+        )}
+      </div>
       {(isPdf || errors.password) && (
         <Field label="PDF password" hint="Only if the file is locked. Used once to open it, never saved." error={errors.password}>
-          <input className="input" type="password" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <SecretInput autoComplete="off" value={password} onChange={setPassword} />
         </Field>
       )}
       <p className="field-hint">Importing the same statement twice is safe: lines already saved are skipped.</p>

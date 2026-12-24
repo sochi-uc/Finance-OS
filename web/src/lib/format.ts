@@ -3,7 +3,6 @@ import type { Currency } from '../api/types'
 const ngnFmt = new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 })
 const ngnFmt2 = new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const usdFmt = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 })
-const compactNgn = new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', notation: 'compact', maximumFractionDigits: 1 })
 const units = new Intl.NumberFormat('en-US', { maximumFractionDigits: 8 })
 const plain = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
 
@@ -11,7 +10,6 @@ const plain = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
 export const ngn = (v: number, precise = false) => (precise ? ngnFmt2 : ngnFmt).format(v)
 export const usd = (v: number) => usdFmt.format(v)
 export const money = (v: number, ccy: Currency, precise = false) => (ccy === 'USD' ? usd(v) : ngn(v, precise))
-export const compact = (v: number) => compactNgn.format(v)
 export const qty = (v: number) => units.format(v)
 export const num = (v: number) => plain.format(v)
 
@@ -48,4 +46,17 @@ export function parseAmount(raw: string): number {
   if (!m) return Number.NaN
   const base = Number(m[1])
   return m[2] === 'k' ? base * 1e3 : m[2] === 'm' ? base * 1e6 : base
+}
+
+/** A stored number as the text an amount box starts with: grouped, nothing rounded away. */
+export const typed = (v: number) => units.format(v)
+
+/** Groups an amount as it is typed: "1234567.5" reads 1,234,567.5 and "20k" reads 20,000. */
+export function typeAmount(raw: string): string {
+  let t = raw.toLowerCase().replace(/[^\d.km]/g, '')
+  const short = /^(\d*\.?\d+)([km])/.exec(t)
+  if (short) t = String(+(Number(short[1]) * (short[2] === 'k' ? 1e3 : 1e6)).toFixed(2))
+  const [whole = '', ...rest] = t.replace(/[km]/g, '').split('.')
+  const int = whole.replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+  return rest.length ? `${int || '0'}.${rest.join('').slice(0, 8)}` : int
 }

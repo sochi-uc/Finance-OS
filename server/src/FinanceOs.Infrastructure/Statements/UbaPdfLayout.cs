@@ -1,92 +1,27 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using FinanceOs.Application.Banking;
-using UglyToad.PdfPig;
 using UglyToad.PdfPig.Content;
-using UglyToad.PdfPig.Exceptions;
 
 namespace FinanceOs.Infrastructure.Statements;
 
 /// <summary>
-/// Reads UBA e-statements (the monthly "My Bank Statement" PDF). Works from word positions rather than
+/// UBA e-statements (the monthly "My Bank Statement" PDF). Works from word positions rather than
 /// text order: each row is anchored on its transaction date in the left column; narration words belong
 /// to the nearest anchor; amounts are sorted into debit, credit and balance by where they end on the page.
 /// The running balance then confirms each amount's direction.
 /// </summary>
-internal sealed partial class UbaPdfStatementReader : IStatementReader
+internal static partial class UbaPdfLayout
 {
-    private const int MaxPages = 120;
-    private const double LineTolerance = 2.5;
     private const decimal Tolerance = 0.01m;
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
-    public string Name => "UBA PDF";
-
-    public bool CanRead(string fileName, ReadOnlySpan<byte> head) => head.StartsWith("%PDF"u8);
-
-    public ParsedStatement Read(ReadOnlyMemory<byte> content, string? password, CancellationToken ct)
-    {
-        PdfDocument doc;
-        try
-        {
-            doc = PdfDocument.Open(content.ToArray(), new ParsingOptions { Password = password ?? string.Empty, UseLenientParsing = true });
-        }
-        catch (PdfDocumentEncryptedException)
-        {
-            throw new StatementPasswordException(string.IsNullOrEmpty(password)
-                ? "This statement is password-protected. Enter the password from the bank's email."
-                : "That password didn't open the statement.");
-        }
-#pragma warning disable CA1031 // any parser failure on an uploaded file is a user-facing format error, never a 500
-        catch (Exception ex) when (ex is not OperationCanceledException)
-#pragma warning restore CA1031
-        {
-            throw new StatementFormatException("This PDF couldn't be read.");
-        }
-
-        using (doc)
-        {
-            if (doc.NumberOfPages > MaxPages) throw new StatementFormatException($"Statements over {MaxPages} pages aren't supported.");
-            var pages = new List<List<Line>>(doc.NumberOfPages);
-            foreach (var page in doc.GetPages())
-            {
-                ct.ThrowIfCancellationRequested();
-                pages.Add(Lines(page.GetWords()));
-            }
-
-            return Parse(pages);
-        }
-    }
-
-    // ------------------------------------------------------------------ layout
-
-    private sealed record Line(double Y, List<Word> Words)
-    {
-        public string Text => string.Join(' ', Words.Select(w => w.Text));
-    }
-
-    private static List<Line> Lines(IEnumerable<Word> words)
-    {
-        var lines = new List<Line>();
-        foreach (var w in words.OrderByDescending(w => w.BoundingBox.Bottom).ThenBy(w => w.BoundingBox.Left))
-        {
-            var line = lines.Count > 0 && Math.Abs(lines[^1].Y - w.BoundingBox.Bottom) <= LineTolerance ? lines[^1] : null;
-            if (line is null)
-            {
-                line = new Line(w.BoundingBox.Bottom, []);
-                lines.Add(line);
-            }
-
-            line.Words.Add(w);
-        }
-
-        foreach (var l in lines) l.Words.Sort((a, b) => a.BoundingBox.Left.CompareTo(b.BoundingBox.Left));
-        return lines;
-    }
+    /// <summary>The bracketed period and the opening balance on page one are this layout's signature.</summary>
+    public static bool Fits(List<PdfLine> first) => first.Any(l => Period().IsMatch(l.Text)) && Summary(first, "Opening Balance") is not null;
 
     // ------------------------------------------------------------------ parsing
 
-    private static ParsedStatement Parse(List<List<Line>> pages)
+    public static ParsedStatement Parse(List<List<PdfLine>> pages)
     {
         if (pages.Count == 0) throw new StatementFormatException("The PDF has no pages.");
         var first = pages[0];
@@ -137,7 +72,7 @@ internal sealed partial class UbaPdfStatementReader : IStatementReader
         return new ParsedStatement("UBA PDF", holder, mask, currency, from, to, opening, closing, totalDebit, totalCredit, lines);
     }
 
-    private static decimal? Summary(List<Line> page, string label)
+    private static decimal? Summary(List<PdfLine> page, string label)
     {
         var line = page.FirstOrDefault(l => l.Text.Contains(label + ":", StringComparison.OrdinalIgnoreCase));
         var amount = line?.Words.Select(w => w.Text).LastOrDefault(t => Amount().IsMatch(t));
@@ -146,7 +81,7 @@ internal sealed partial class UbaPdfStatementReader : IStatementReader
 
     private sealed record Row(DateOnly PostedOn, DateOnly ValueOn, string Narration, decimal Debit, decimal Credit, decimal? Balance);
 
-    private static IEnumerable<Row> Rows(List<Line> page)
+    private static IEnumerable<Row> Rows(List<PdfLine> page)
     {
         var header = page.FirstOrDefault(l => l.Words.Any(w => w.Text == "NARRATION") && l.Words.Any(w => w.Text == "BALANCE"));
         if (header is null) yield break;

@@ -5,12 +5,13 @@ import { Card, Money } from '../ui/Bits'
 import { AreaChart } from '../ui/charts'
 import Icon from '../ui/Icon'
 
-/** The Cash section of the Money page: wallets, exchange rate and dollar funding. */
+/** Cash held in the portfolio itself: naira and dollar wallets, exchange rate and dollar funding. */
 export default function Cash() {
   const { data, open } = useApp()
   const v = data.valuation
   const fx = data.settings.fxRate
-  const fxPoints = useMemo(() => data.fxHistory.map((q) => ({ label: day(q.at), value: q.rate })), [data.fxHistory])
+  // one point a day: the last rate of that day
+  const fxPoints = useMemo(() => [...new Map(data.fxHistory.map((q) => [day(q.at), q.rate]))].map(([label, value]) => ({ label, value })), [data.fxHistory])
   const fxVsCost = v.avgUsdCost ? ((fx - v.avgUsdCost) / v.avgUsdCost) * 100 : 0
 
   return (
@@ -58,7 +59,7 @@ export default function Cash() {
         >
           <div className="stat-row">
             <div>
-              <span className="label">Current</span>
+              <span className="label">{data.settings.autoPrices ? 'Current, updates daily' : 'Current'}</span>
               <span className="stat-big num">₦{fx.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
             </div>
             {v.avgUsdCost > 0 && (

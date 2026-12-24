@@ -158,6 +158,101 @@ namespace FinanceOs.Infrastructure.Persistence.Migrations
                     b.ToTable("CategoryRules", (string)null);
                 });
 
+            modelBuilder.Entity("FinanceOs.Domain.Banking.MailLink", b =>
+                {
+                    b.Property<Guid>("PortfolioId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Address")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("CheckedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ClientId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ClientSecret")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("FollowCash")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("OwnerId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Problem")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("RefreshToken")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("PortfolioId");
+
+                    b.ToTable("MailLinks", (string)null);
+                });
+
+            modelBuilder.Entity("FinanceOs.Domain.Banking.MailMessage", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Added")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Bank")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Detail")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("MessageId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Outcome")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("PortfolioId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PortfolioId", "MessageId")
+                        .IsUnique();
+
+                    b.ToTable("MailMessages", (string)null);
+                });
+
             modelBuilder.Entity("FinanceOs.Domain.Banking.StatementImport", b =>
                 {
                     b.Property<Guid>("Id")
@@ -386,6 +481,9 @@ namespace FinanceOs.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("AutoPrices")
+                        .HasColumnType("INTEGER");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("TEXT");
 
@@ -393,6 +491,14 @@ namespace FinanceOs.Infrastructure.Persistence.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<decimal>("Liabilities")
+                        .HasColumnType("TEXT");
+
+                    b.PrimitiveCollection<string>("NewsMuted")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.PrimitiveCollection<string>("NewsTopics")
+                        .IsRequired()
                         .HasColumnType("TEXT");
 
                     b.Property<decimal>("NgnCash")
@@ -536,6 +642,43 @@ namespace FinanceOs.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("UserNameIndex");
 
                     b.ToTable("AspNetUsers", (string)null);
+                });
+
+            modelBuilder.Entity("FinanceOs.Infrastructure.Markets.DailyClose", b =>
+                {
+                    b.Property<int>("Market")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Symbol")
+                        .HasMaxLength(15)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("Price")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Market", "Symbol", "Day");
+
+                    b.ToTable("DailyCloses", (string)null);
+                });
+
+            modelBuilder.Entity("FinanceOs.Infrastructure.Markets.MarketCacheEntry", b =>
+                {
+                    b.Property<int>("Feed")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Json")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Feed");
+
+                    b.ToTable("MarketCache", (string)null);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
@@ -685,6 +828,59 @@ namespace FinanceOs.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("FinanceOs.Domain.Banking.CategoryRule", b =>
+                {
+                    b.HasOne("FinanceOs.Domain.Portfolios.Portfolio", null)
+                        .WithMany()
+                        .HasForeignKey("PortfolioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("FinanceOs.Domain.Banking.MailLink", b =>
+                {
+                    b.HasOne("FinanceOs.Domain.Portfolios.Portfolio", null)
+                        .WithOne()
+                        .HasForeignKey("FinanceOs.Domain.Banking.MailLink", "PortfolioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.OwnsMany("FinanceOs.Domain.Banking.MailBankSetting", "Banks", b1 =>
+                        {
+                            b1.Property<Guid>("PortfolioId")
+                                .HasColumnType("TEXT");
+
+                            b1.Property<int>("Bank")
+                                .HasColumnType("INTEGER");
+
+                            b1.Property<Guid?>("AccountId")
+                                .HasColumnType("TEXT");
+
+                            b1.Property<bool>("Alerts")
+                                .HasColumnType("INTEGER");
+
+                            b1.Property<string>("StatementPassword")
+                                .IsRequired()
+                                .HasMaxLength(4000)
+                                .HasColumnType("TEXT");
+
+                            b1.Property<bool>("Statements")
+                                .HasColumnType("INTEGER");
+
+                            b1.Property<DateTimeOffset?>("SyncedTo")
+                                .HasColumnType("TEXT");
+
+                            b1.HasKey("PortfolioId", "Bank");
+
+                            b1.ToTable("MailBanks", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("PortfolioId");
+                        });
+
+                    b.Navigation("Banks");
+                });
+
+            modelBuilder.Entity("FinanceOs.Domain.Banking.MailMessage", b =>
                 {
                     b.HasOne("FinanceOs.Domain.Portfolios.Portfolio", null)
                         .WithMany()

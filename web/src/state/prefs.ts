@@ -46,13 +46,24 @@ export type View = (typeof VIEWS)[number]
 export const MONEY_SECTIONS = ['cash', 'budget', 'spending', 'activity', 'reconcile'] as const
 export type MoneySection = (typeof MONEY_SECTIONS)[number]
 
-const readHash = (): { view: View; section: MoneySection } => {
-  const [head = '', tail = ''] = window.location.hash.replace(/^#\/?/, '').split('/')
+export const MARKET_SECTIONS = ['watchlist', 'news'] as const
+export type MarketSection = (typeof MARKET_SECTIONS)[number]
+
+export const SETTINGS_SECTIONS = ['general', 'email', 'markets', 'security', 'data'] as const
+export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]
+
+/** Jump to a page, and optionally to a section inside it. */
+export type Go = (v: View, section?: MoneySection | MarketSection | SettingsSection) => void
+
+const readHash = (): { view: View; section: MoneySection; market: MarketSection; settings: SettingsSection } => {
+  const [head = '', tail = ''] = window.location.hash.replace(/^#\/?/, '').replace(/\?.*$/, '').split('/')
   // Cash and Budget used to be pages of their own; keep old links and bookmarks working.
-  if (head === 'cash' || head === 'budget') return { view: 'money', section: head }
+  if (head === 'cash' || head === 'budget') return { view: 'money', section: head, market: 'watchlist', settings: 'general' }
   const view = VIEWS.includes(head as View) ? (head as View) : 'overview'
   const section = MONEY_SECTIONS.includes(tail as MoneySection) ? (tail as MoneySection) : 'cash'
-  return { view, section }
+  const market = MARKET_SECTIONS.includes(tail as MarketSection) ? (tail as MarketSection) : 'watchlist'
+  const settings = SETTINGS_SECTIONS.includes(tail as SettingsSection) ? (tail as SettingsSection) : 'general'
+  return { view, section, market, settings }
 }
 
 /** View lives in the URL hash: refresh, back/forward and deep links all work. */
@@ -63,10 +74,10 @@ export function useView() {
     window.addEventListener('hashchange', on)
     return () => window.removeEventListener('hashchange', on)
   }, [])
-  const go = useCallback((v: View, section?: MoneySection) => {
+  const go = useCallback<Go>((v, section) => {
     window.location.hash = section ? `/${v}/${section}` : `/${v}`
   }, [])
-  return [route.view, go, route.section] as const
+  return [route.view, go, route.section, route.market, route.settings] as const
 }
 
 function isEditable(el: EventTarget | null) {

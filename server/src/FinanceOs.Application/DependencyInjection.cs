@@ -9,6 +9,11 @@ public static class DependencyInjection
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<PortfolioService>();
         services.AddScoped<Banking.BankingService>();
+        services.AddSingleton<Markets.MarketBoard>();
+        services.AddScoped<Markets.MarketService>();
+        services.AddSingleton<Mail.MailSignIns>();
+        services.AddScoped<Mail.MailSync>();
+        services.AddScoped<Mail.MailService>();
         return services;
     }
 }

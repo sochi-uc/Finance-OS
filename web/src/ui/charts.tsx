@@ -115,7 +115,7 @@ export function AreaChart({
         {line && <path d={line} className="chart-line" />}
         {points.length === 1 && <circle cx={xy[0]![0]} cy={xy[0]![1]} r={4} className="chart-dot" />}
         {points.map((p, i) =>
-          i % labelEvery === 0 || i === points.length - 1 ? (
+          (i % labelEvery === 0 && i <= points.length - 1 - labelEvery) || i === points.length - 1 ? (
             <text key={p.label + i} x={x(i)} y={height - 6} className="chart-label" textAnchor={i === 0 ? 'start' : i === points.length - 1 ? 'end' : 'middle'}>
               {p.label}
             </text>
@@ -147,63 +147,16 @@ export function Sparkline({ series, width = 120, height = 36, tone }: { series: 
   )
 }
 
-export interface Slice {
-  key: string
-  label: string
-  value: number
-  color: string
-}
-
-/** Donut with 2px surface gaps between segments; centre shows the hovered or total value. */
-export function Donut({ slices, size = 168, center }: { slices: Slice[]; size?: number; center: (hover: Slice | null) => React.ReactNode }) {
-  const [hover, setHover] = useState<Slice | null>(null)
-  const total = slices.reduce((s, x) => s + x.value, 0)
-  const r = size / 2 - 10
-  const c = 2 * Math.PI * r
-  const gap = slices.filter((s) => s.value > 0).length > 1 ? 3 : 0
-  let offset = 0
-  return (
-    <div className="donut" style={{ width: size, height: size }}>
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label="Allocation">
-        <circle cx={size / 2} cy={size / 2} r={r} className="donut-track" />
-        {total > 0 &&
-          slices
-            .filter((s) => s.value > 0)
-            .map((s) => {
-              const len = (s.value / total) * c
-              const el = (
-                <circle
-                  key={s.key}
-                  cx={size / 2}
-                  cy={size / 2}
-                  r={r}
-                  className={`donut-seg${hover && hover.key !== s.key ? ' is-dim' : ''}`}
-                  stroke={s.color}
-                  strokeDasharray={`${Math.max(0, len - gap)} ${c}`}
-                  strokeDashoffset={-offset}
-                  onPointerEnter={() => setHover(s)}
-                  onPointerLeave={() => setHover(null)}
-                />
-              )
-              offset += len
-              return el
-            })}
-      </svg>
-      <div className="donut-center">{center(hover)}</div>
-    </div>
-  )
-}
-
 /** Support → resistance band with the current price marked. */
 export function RangeBar({ support, resistance, price, pct }: { support: number; resistance: number; price: number; pct: number }) {
   if (!(resistance > support)) return null
   return (
-    <div className="range" role="img" aria-label={`Price at ${pct.toFixed(0)}% of the support-to-resistance range`}>
-      <div className="range-track">
+    <span className="range" role="img" aria-label={`Price at ${pct.toFixed(0)}% of the support-to-resistance range`}>
+      <span className="range-track">
         <span className="range-fill" style={{ inlineSize: `${pct}%` }} />
         <span className="range-dot" style={{ insetInlineStart: `${pct}%` }} title={String(price)} />
-      </div>
-    </div>
+      </span>
+    </span>
   )
 }
 

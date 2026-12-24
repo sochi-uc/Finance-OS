@@ -52,7 +52,7 @@
   display: grid;
   grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
   gap: var(--gap);
-  min-height: 100dvh;
+  min-height: 100svh;
   padding: var(--gap);
 }
 .sidebar {
@@ -1122,44 +1122,6 @@
   color: var(--text-3);
   background: var(--fill-1);
 }
-.alloc {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 22px;
-  align-items: center;
-}
-.donut {
-  position: relative;
-}
-.donut svg {
-  transform: rotate(-90deg);
-}
-.donut-track {
-  fill: none;
-  stroke: var(--fill-1);
-  stroke-width: 16;
-}
-.donut-seg {
-  fill: none;
-  stroke-width: 16;
-  transition: opacity var(--t-fast);
-}
-.donut-seg.is-dim {
-  opacity: 0.3;
-}
-.donut-center {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-content: center;
-  text-align: center;
-  gap: 2px;
-}
-.donut-value {
-  font-family: var(--font-display);
-  font-size: 19px;
-  font-weight: 700;
-}
 .legend {
   display: grid;
   gap: 10px;
@@ -1323,7 +1285,6 @@ button.row:hover {
 .pill--held {
   color: var(--gain);
   background: var(--gain-soft);
-  margin-left: 6px;
 }
 .pill--gain {
   color: var(--gain);
@@ -1416,19 +1377,6 @@ button.row:hover {
   display: flex;
   align-items: center;
   gap: 12px;
-}
-.weight {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  justify-content: flex-end;
-  width: 110px;
-}
-.weight-bar {
-  height: 5px;
-  border-radius: 3px;
-  background: var(--accent);
-  max-width: 60px;
 }
 .strategies {
   display: grid;
@@ -1880,7 +1828,7 @@ button.row:hover {
 }
 .splash,
 .auth {
-  min-height: 100dvh;
+  min-height: 100svh;
   display: grid;
   place-items: center;
   padding: 24px;
@@ -1980,12 +1928,10 @@ button.row:hover {
   .page-title {
     font-size: 26px;
   }
-  .alloc,
   .budget-summary {
     grid-template-columns: 1fr;
     justify-items: center;
   }
-  .alloc .legend,
   .budget-flow {
     width: 100%;
   }

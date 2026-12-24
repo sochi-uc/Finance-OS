@@ -16,8 +16,10 @@ public interface IBankingStore
 
     Task<IReadOnlyDictionary<Guid, AccountStats>> GetAccountStatsAsync(Guid portfolioId, CancellationToken ct);
 
-    Task<HashSet<string>> GetFingerprintsAsync(Guid accountId, DateOnly from, DateOnly to, CancellationToken ct);
+    /// <summary>Tracked rows of one account in a date window, oldest first.</summary>
+    Task<IReadOnlyList<BankTransaction>> GetRowsAsync(Guid accountId, DateOnly from, DateOnly to, CancellationToken ct);
     void AddRange(IEnumerable<BankTransaction> transactions);
+    void RemoveRange(IEnumerable<BankTransaction> transactions);
 
     Task<BankTransaction?> GetTransactionAsync(Guid portfolioId, long id, CancellationToken ct);
     /// <summary>Tracked rows (for re-categorisation), bounded by <paramref name="cap"/>.</summary>

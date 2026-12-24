@@ -78,7 +78,7 @@ export default function Journal() {
           </Card>
           {data.notes.length === 0 ? (
             <Card>
-              <Empty icon="journal" title="No notes yet" body="Write down why before you act — future you will thank you." />
+              <Empty icon="journal" title="No notes yet" body="Write down why before you act. You’ll be glad you did." />
             </Card>
           ) : (
             <ul className="notes">
@@ -138,10 +138,10 @@ export default function Journal() {
                       <td>
                         <span className={`pill pill--${KIND[l.kind].tone}`}>{KIND[l.kind].label}</span>
                       </td>
-                      <th scope="row" className="strong">{l.ticker ?? '—'}</th>
-                      <td className="r num">{l.units ? qty(l.units) : '—'}</td>
+                      <th scope="row" className="strong">{l.ticker ?? '–'}</th>
+                      <td className="r num">{l.units ? qty(l.units) : '–'}</td>
                       <td className="r">
-                        <Money>{l.amount ? money(l.amount, l.currency, true) : '—'}</Money>
+                        <Money>{l.amount ? money(l.amount, l.currency, true) : '–'}</Money>
                         {l.fee > 0 && <span className="row-sub num">fee {money(l.fee, l.kind === 'fund-usd' ? 'NGN' : l.currency, true)}</span>}
                       </td>
                       <td className="hide-sm muted clamp">{l.note}</td>

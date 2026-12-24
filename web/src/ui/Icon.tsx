@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { useId } from 'react'
 
 // Line icons: 24px grid, 1.6 stroke, round caps — SF Symbols "regular" feel. Always aria-hidden;
 // the surrounding control carries the accessible name.
@@ -123,6 +124,13 @@ const P: Record<string, ReactNode> = {
       <path d="M3 10h18M7 14.8h3.5" />
     </>
   ),
+  news: (
+    <>
+      <path d="M4 5.5h12.5v11.5a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2ZM16.5 9.5H20v7.5a2 2 0 0 1-2 2" />
+      <path d="M7 9h6.5M7 12.5h6.5M7 16h4" />
+    </>
+  ),
+  external: <path d="M13.5 5H19v5.5M19 5l-8 8M10 6H6.5A1.5 1.5 0 0 0 5 7.5v10A1.5 1.5 0 0 0 6.5 19h10a1.5 1.5 0 0 0 1.5-1.5V14" />,
   repeat: <path d="M17 3.5 20 6.5l-3 3M4 11.5v-1a4 4 0 0 1 4-4h12M7 20.5l-3-3 3-3M20 12.5v1a4 4 0 0 1-4 4H4" />,
 }
 
@@ -150,21 +158,22 @@ export default function Icon({ name, size = 18, stroke = 1.6, className }: { nam
 
 /** App mark: an ascending curve inside a gold-rimmed obsidian tile. */
 export function BrandMark({ size = 32 }: { size?: number }) {
+  const id = useId() // the mark is on the page twice, and a gradient inside the hidden sidebar can't be reused
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" focusable="false" className="brand-svg">
       <defs>
-        <linearGradient id="fos-bg" x1="0" y1="0" x2="1" y2="1">
+        <linearGradient id={`${id}bg`} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#2a2650" />
           <stop offset="1" stopColor="#0c0d14" />
         </linearGradient>
-        <linearGradient id="fos-line" x1="0" y1="1" x2="1" y2="0">
+        <linearGradient id={`${id}line`} x1="0" y1="1" x2="1" y2="0">
           <stop offset="0" stopColor="#7c74ff" />
           <stop offset="1" stopColor="#e8c167" />
         </linearGradient>
       </defs>
-      <rect width="32" height="32" rx="9" fill="url(#fos-bg)" />
+      <rect width="32" height="32" rx="9" fill={`url(#${id}bg)`} />
       <rect x=".5" y=".5" width="31" height="31" rx="8.5" fill="none" stroke="#e8c167" strokeOpacity=".35" />
-      <path d="M7 22.5 12.5 17l3.5 3 9-10" fill="none" stroke="url(#fos-line)" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M7 22.5 12.5 17l3.5 3 9-10" fill="none" stroke={`url(#${id}line)`} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
       <circle cx="25" cy="10" r="2.2" fill="#e8c167" />
     </svg>
   )

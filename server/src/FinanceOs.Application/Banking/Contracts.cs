@@ -18,11 +18,11 @@ public sealed record AccountDto(
 
 public sealed record ImportResultDto(
     Guid ImportId, Guid AccountId, string AccountName, string Source, DateOnly From, DateOnly To, decimal Opening, decimal Closing,
-    decimal TotalIn, decimal TotalOut, int Lines, int Added, int Skipped, bool Verified, IReadOnlyList<string> Issues);
+    decimal TotalIn, decimal TotalOut, int Lines, int Added, int Skipped, int Confirmed, bool Verified, IReadOnlyList<string> Issues);
 
 public sealed record TransactionDto(
     long Id, Guid AccountId, string AccountName, DateOnly PostedOn, string Narration, string Counterparty, decimal Amount,
-    decimal? Balance, string Category, string CategorySource);
+    decimal? Balance, string Category, string CategorySource, bool FromAlert);
 
 public sealed record TransactionPageDto(IReadOnlyList<TransactionDto> Items, int Total, int Offset, int Limit, decimal SumIn, decimal SumOut);
 

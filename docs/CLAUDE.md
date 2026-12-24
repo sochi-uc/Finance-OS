@@ -35,6 +35,7 @@ API-key requests need no CSRF header and no cookie.
 | Research card | `PUT /api/watchlist/UCAP {"price":17.05,"support":15.8,"resistance":18.5,"stance":"…","thesis":"…","plan":"…","series":[15.2,16.4,17.05]}` |
 | Journal note | `POST /api/notes {"text":"…"}` |
 
+| Live market | `GET /api/market` · `GET /api/market/listed` (ticker, price, day's change) · `GET /api/news` · `POST /api/market/refresh` (once a minute) |
 | Bank accounts | `GET /api/accounts` · `POST /api/accounts {"name":"Main","institution":"UBA","kind":"bank","currency":"NGN","mask":"1234"}` · `PUT/DELETE /api/accounts/{id}` |
 | Import a statement | `POST /api/accounts/{id}/statements` as multipart form: `file` (PDF or CSV), optional `password` |
 | Transactions | `GET /api/transactions?account=&from=2026-01-01&to=&category=food&direction=out&q=&offset=0&limit=50` |
@@ -42,6 +43,8 @@ API-key requests need no CSRF header and no cookie.
 | Re-sort everything | `POST /api/transactions/reclassify` |
 | Cash flow analysis | `GET /api/cashflow?account=&from=&to=` (months, categories, recurring, fees, insights) |
 | Reconcile report | `GET /api/reconcile` |
+
+Prices refresh by themselves while `settings.autoPrices` is on, so `POST /api/prices` is only for names no exchange lists. Bank email, passwords and keys are managed in the browser only; a key gets **403** there.
 
 Markets: `NGX` (₦) or `US` ($). Budget categories: `income`, `fixed`, `variable`, `savings`, `invest`.
 

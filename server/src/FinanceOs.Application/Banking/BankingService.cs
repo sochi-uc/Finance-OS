@@ -23,6 +23,7 @@ public sealed class BankingService(
     public const int MaxAccounts = 50;
     private const int MaxLinesPerStatement = 5_000;
     private const int MaxAnalysisRows = 50_000;
+    private const int AlertDays = StatementMatcher.Days;
     private static readonly TimeSpan ParseTimeout = TimeSpan.FromSeconds(20);
 
     // Bulkhead: statement parsing is CPU-heavy; at most two run at once, the rest are told to retry.
@@ -95,7 +96,7 @@ public sealed class BankingService(
     // ------------------------------------------------------------------ statements
 
     public async Task<Result<ImportResultDto>> ImportStatementAsync(Actor actor, Guid accountId, string fileName, ReadOnlyMemory<byte> content,
-        string? password, CancellationToken ct)
+        string? password, CancellationToken ct, bool unattended = false)
     {
         if (content.Length == 0) return Result<ImportResultDto>.Invalid("file", "The file is empty.");
         if (content.Length > MaxFileBytes) return Result<ImportResultDto>.Invalid("file", "Statements must be under 10 MB.");
@@ -113,7 +114,7 @@ public sealed class BankingService(
             }
         }
 
-        if (reader is null) return Result<ImportResultDto>.Invalid("file", "Upload a UBA statement PDF or a CSV export.");
+        if (reader is null) return Result<ImportResultDto>.Invalid("file", "Upload a bank statement PDF or a CSV export.");
 
         if (!await ImportGate.WaitAsync(TimeSpan.Zero, ct))
             return Result<ImportResultDto>.Conflict("Another statement is being imported. Try again in a moment.");
@@ -146,12 +147,28 @@ public sealed class BankingService(
             return Result<ImportResultDto>.Invalid("file", $"This is a {parsed.Currency} statement but {account.Name} is a {account.Currency} account.");
 
         var issues = StatementVerifier.Verify(parsed);
+        if (unattended)
+        {
+            // Nobody is there to read a warning, so only a statement that adds up is filed without being asked.
+            if (issues.Count > 0) return Result<ImportResultDto>.Invalid("file", "It didn't add up, so nothing was saved. Import it by hand to see which lines are off.");
+
+            // Banks send the same statement more than once: one that is already filed isn't filed again.
+            var filed = (await store.GetImportsAsync(pid, ct)).FirstOrDefault(i =>
+                i.AccountId == account.Id && i.Verified && i.PeriodFrom == parsed.From && i.PeriodTo == parsed.To && i.Closing == parsed.Closing);
+            if (filed is not null)
+            {
+                return Result<ImportResultDto>.Ok(new ImportResultDto(filed.Id, account.Id, account.Name, parsed.Source, parsed.From, parsed.To,
+                    parsed.Opening, parsed.Closing, filed.TotalIn, filed.TotalOut, parsed.Lines.Count, 0, parsed.Lines.Count, 0, true, []));
+            }
+        }
+
         var now = clock.GetUtcNow();
         StatementImport record;
         try
         {
             account.LearnHolder(parsed.HolderName);
-            record = StatementImport.Create(account, now, reader.Name, parsed.From, parsed.To, parsed.Opening, parsed.Closing,
+            account.LearnMask(parsed.AccountMask);
+            record = StatementImport.Create(account, now, parsed.Source, parsed.From, parsed.To, parsed.Opening, parsed.Closing,
                 parsed.Lines.Sum(l => l.Credit), parsed.Lines.Sum(l => l.Debit), parsed.Lines.Count, issues);
         }
         catch (DomainException ex)
@@ -162,9 +179,11 @@ public sealed class BankingService(
         var rules = await store.GetRulesAsync(pid, ct);
         var holders = (await store.GetAccountsAsync(pid, ct)).Select(a => a.HolderName).Append(account.HolderName)
             .Where(h => h.Length > 0).Distinct().ToList();
-        var existing = await store.GetFingerprintsAsync(account.Id, parsed.From, parsed.To, ct);
+        var near = await store.GetRowsAsync(account.Id, parsed.From.AddDays(-AlertDays), parsed.To.AddDays(AlertDays), ct);
+        var existing = near.Select(t => t.Fingerprint).ToHashSet(StringComparer.Ordinal);
         var seen = new Dictionary<string, int>(StringComparer.Ordinal);
         var added = new List<BankTransaction>();
+        var matched = new HashSet<string>(StringComparer.Ordinal);
         foreach (var line in parsed.Lines)
         {
             if (line.Signed == 0) continue;
@@ -175,18 +194,23 @@ public sealed class BankingService(
             var tx = BankTransaction.Create(account, line.PostedOn, line.ValueOn, line.Narration, line.Counterparty, line.Signed, line.Balance,
                 category, source, record.Id, occurrence);
             if (existing.Add(tx.Fingerprint)) added.Add(tx);
+            else matched.Add(tx.Fingerprint);
         }
 
-        record.Record(added.Count, parsed.Lines.Count - added.Count);
+        var (repeats, confirmed) = StatementMatcher.Match(added, near.Where(t => !matched.Contains(t.Fingerprint)));
+        added.RemoveAll(repeats.Contains);
+        store.RemoveRange(confirmed);
+
+        record.Record(added.Count - confirmed.Count, parsed.Lines.Count - added.Count);
         store.AddRange(added);
         store.Add(record);
         account.Observe(parsed.Closing, parsed.To);
         portfolios.Append(ActivityEvent.Create(pid, now, actor.Name,
-            $"Imported {account.Name} statement {parsed.From:dd MMM} to {parsed.To:dd MMM yyyy}: {added.Count} new, {record.Skipped} already there" +
+            $"Imported {account.Name} statement {parsed.From:dd MMM} to {parsed.To:dd MMM yyyy}: {record.Added} new, {record.Skipped + confirmed.Count} already there" +
             (issues.Count == 0 ? ", totals verified" : $", {issues.Count} mismatch{(issues.Count == 1 ? "" : "es")}")));
 
-        var dto = new ImportResultDto(record.Id, account.Id, account.Name, reader.Name, parsed.From, parsed.To, parsed.Opening, parsed.Closing,
-            record.TotalIn, record.TotalOut, parsed.Lines.Count, added.Count, record.Skipped, record.Verified, issues);
+        var dto = new ImportResultDto(record.Id, account.Id, account.Name, parsed.Source, parsed.From, parsed.To, parsed.Opening, parsed.Closing,
+            record.TotalIn, record.TotalOut, parsed.Lines.Count, record.Added, record.Skipped, confirmed.Count, record.Verified, issues);
         return await CommitAsync(actor, dto, ct);
     }
 

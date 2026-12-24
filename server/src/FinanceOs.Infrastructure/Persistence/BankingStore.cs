@@ -32,16 +32,13 @@ internal sealed class BankingStore(FinanceDbContext db) : IBankingStore
         return rows.ToDictionary(r => r.Key, r => new AccountStats(r.Count, r.First, r.Last));
     }
 
-    public async Task<HashSet<string>> GetFingerprintsAsync(Guid accountId, DateOnly from, DateOnly to, CancellationToken ct)
-    {
-        var list = await db.BankTransactions.AsNoTracking()
-            .Where(t => t.AccountId == accountId && t.PostedOn >= from && t.PostedOn <= to)
-            .Select(t => t.Fingerprint)
-            .ToListAsync(ct);
-        return list.ToHashSet(StringComparer.Ordinal);
-    }
+    public async Task<IReadOnlyList<BankTransaction>> GetRowsAsync(Guid accountId, DateOnly from, DateOnly to, CancellationToken ct) =>
+        await db.BankTransactions.Where(t => t.AccountId == accountId && t.PostedOn >= from && t.PostedOn <= to)
+            .OrderBy(t => t.PostedOn).ThenBy(t => t.Id).ToListAsync(ct);
 
     public void AddRange(IEnumerable<BankTransaction> transactions) => db.BankTransactions.AddRange(transactions);
+
+    public void RemoveRange(IEnumerable<BankTransaction> transactions) => db.BankTransactions.RemoveRange(transactions);
 
     public Task<BankTransaction?> GetTransactionAsync(Guid portfolioId, long id, CancellationToken ct) =>
         db.BankTransactions.SingleOrDefaultAsync(t => t.PortfolioId == portfolioId && t.Id == id, ct);

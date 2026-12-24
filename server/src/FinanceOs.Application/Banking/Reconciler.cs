@@ -59,6 +59,14 @@ public static class Reconciler
                 : new CheckDto("warn", "Gaps in the running balance",
                     $"{breaks} place{(breaks == 1 ? "" : "s")} where the balance jumps without a matching transaction, usually a missing statement."));
 
+            var loose = rows.Count(r => r.FromAlert && imports.Any(i => i.Verified && i.AccountId == r.AccountId
+                && i.PeriodFrom <= r.PostedOn && i.PeriodTo.AddDays(-StatementMatcher.Days) > r.PostedOn));
+            if (loose > 0)
+            {
+                checks.Add(new CheckDto("warn", "Alerts not on a statement",
+                    $"{loose} transaction{(loose == 1 ? "" : "s")} came from an alert email, but the statement for that period doesn't list {(loose == 1 ? "it" : "them")}. Often a payment the bank reversed."));
+            }
+
             var stale = accounts.Where(a => a.BalanceAsOf is { } d && d < DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-45)).ToList();
             if (stale.Count > 0)
             {
@@ -101,7 +109,8 @@ public static class Reconciler
 
         var breaks = new List<ChainBreakDto>();
         decimal? prev = null;
-        foreach (var r in rows.OrderBy(r => r.PostedOn).ThenBy(r => r.Id))
+        // Statement lines only: an alert can be missed, or arrive before the one ahead of it.
+        foreach (var r in rows.Where(r => !r.FromAlert).OrderBy(r => r.PostedOn).ThenBy(r => r.Id))
         {
             if (r.Balance is not { } bal) continue;
             if (prev is { } p && Math.Abs(p + r.Amount - bal) > Tolerance && breaks.Count < 12)

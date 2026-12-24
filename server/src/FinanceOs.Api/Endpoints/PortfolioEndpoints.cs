@@ -108,6 +108,7 @@ internal static class PortfolioEndpoints
             yield return version switch
             {
                 ChangeHub.BankingSignal => new SseItem<string>("", "banking"),
+                ChangeHub.MarketSignal => new SseItem<string>("", "market"),
                 < 0 => new SseItem<string>("", "ping"),
                 _ => new SseItem<string>(version.ToString(System.Globalization.CultureInfo.InvariantCulture), "change"),
             };

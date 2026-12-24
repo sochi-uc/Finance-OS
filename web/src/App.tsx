@@ -29,6 +29,7 @@ export default function App() {
   return (
     <Workspace
       user={user}
+      onUser={setUser}
       theme={theme}
       onTheme={setTheme}
       privacy={privacy}

@@ -132,7 +132,14 @@ export default function Transactions({ accountId, from, filter, onFilter, stamp,
                   <tr key={t.id}>
                     <td className="nowrap muted">{fullDate(t.postedOn)}</td>
                     <td className="txn-desc">
-                      <span className="row-title">{t.counterparty}</span>
+                      <span className="row-title">
+                        {t.counterparty}
+                        {t.fromAlert && (
+                          <span className="pill txn-alert" title="Read from an alert email. The next statement confirms it.">
+                            alert
+                          </span>
+                        )}
+                      </span>
                       <span className="row-sub" title={t.narration}>
                         {t.narration}
                       </span>
