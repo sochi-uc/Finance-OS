@@ -9,7 +9,7 @@ RUN npm ci
 COPY web/ ./
 RUN npx tsc --noEmit && npx vite build --outDir /out/wwwroot --emptyOutDir
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS api
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS api
 WORKDIR /src
 COPY server/ ./server/
 RUN dotnet publish server/src/FinanceOs.Api -c Release -o /out/app /p:UseAppHost=false
