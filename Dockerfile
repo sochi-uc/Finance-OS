@@ -2,7 +2,7 @@
 # Multi-stage: build the SPA with Node, publish the API with the .NET SDK, run on a chiseled,
 # non-root, shell-less ASP.NET runtime image.
 
-FROM node:22-alpine AS web
+FROM node:26-alpine AS web
 WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
