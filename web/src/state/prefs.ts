@@ -29,6 +29,15 @@ export function useTheme() {
     if (!root.dataset.theme) root.dataset.theme = theme
     else if (root.dataset.theme !== theme) crossfade(() => (root.dataset.theme = theme))
     writePref('fos.theme', theme)
+    // The browser's own bars around the page take the page's colour.
+    const paint = () => document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(document.body).backgroundColor)
+    const system = window.matchMedia('(prefers-color-scheme: dark)')
+    const t = setTimeout(paint) // after the crossfade has set the theme
+    system.addEventListener('change', paint)
+    return () => {
+      clearTimeout(t)
+      system.removeEventListener('change', paint)
+    }
   }, [theme])
   return [theme, setTheme] as const
 }
@@ -56,22 +65,26 @@ export type MoneySection = (typeof MONEY_SECTIONS)[number]
 export const MARKET_SECTIONS = ['watchlist', 'news'] as const
 export type MarketSection = (typeof MARKET_SECTIONS)[number]
 
+export const JOURNAL_SECTIONS = ['notes', 'trades', 'changes'] as const
+export type JournalSection = (typeof JOURNAL_SECTIONS)[number]
+
 export const SETTINGS_SECTIONS = ['general', 'email', 'markets', 'security', 'data'] as const
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]
 
 /** Jump to a page, optionally to a section inside it, and there to one account. */
-export type Go = (v: View, section?: MoneySection | MarketSection | SettingsSection, account?: string) => void
+export type Go = (v: View, section?: MoneySection | MarketSection | JournalSection | SettingsSection, account?: string) => void
 
-const readHash = (): { view: View; section: MoneySection; market: MarketSection; settings: SettingsSection; account?: string } => {
+const readHash = (): { view: View; section: MoneySection; market: MarketSection; journal: JournalSection; settings: SettingsSection; account?: string } => {
   const [head = '', tail = '', id = ''] = window.location.hash.replace(/^#\/?/, '').replace(/\?.*$/, '').split('/')
   // Cash and Budget used to be pages of their own; keep old links and bookmarks working.
-  if (head === 'cash' || head === 'budget') return { view: 'money', section: head, market: 'watchlist', settings: 'general' }
+  if (head === 'cash' || head === 'budget') return { view: 'money', section: head, market: 'watchlist', journal: 'notes', settings: 'general' }
   const view = VIEWS.includes(head as View) ? (head as View) : 'overview'
   const section = MONEY_SECTIONS.includes(tail as MoneySection) ? (tail as MoneySection) : 'cash'
   const market = MARKET_SECTIONS.includes(tail as MarketSection) ? (tail as MarketSection) : 'watchlist'
+  const journal = JOURNAL_SECTIONS.includes(tail as JournalSection) ? (tail as JournalSection) : 'notes'
   const settings = SETTINGS_SECTIONS.includes(tail as SettingsSection) ? (tail as SettingsSection) : 'general'
   const account = view === 'money' && /^[0-9a-f-]{36}$/i.test(id) ? id : undefined
-  return { view, section, market, settings, account }
+  return { view, section, market, journal, settings, account }
 }
 
 /** View lives in the URL hash: refresh, back/forward and deep links all work. */
@@ -85,7 +98,7 @@ export function useView() {
   const go = useCallback<Go>((v, section, account) => {
     window.location.hash = `/${[v, section, account].filter(Boolean).join('/')}`
   }, [])
-  return [route.view, go, route.section, route.market, route.settings, route.account] as const
+  return [route.view, go, route.section, route.market, route.settings, route.account, route.journal] as const
 }
 
 function isEditable(el: EventTarget | null) {

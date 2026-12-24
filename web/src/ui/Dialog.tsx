@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, type FormEvent, type ReactNode, type RefObject } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
 import Icon from './Icon'
 import { useLeaving } from './motion'
+import { byTouch, useAboveKeyboard, useSwipeAway } from './touch'
 
 interface DialogProps {
   open: boolean
@@ -16,6 +17,7 @@ interface DialogProps {
 /**
  * Native <dialog>: the browser provides the top layer, inert background, focus trap, Esc and focus
  * restoration. Renders as a bottom sheet on phones (CSS), a centred glass panel elsewhere.
+ * Swiping it down or pressing beside it closes it, unless you have typed something: then it asks first.
  */
 export default function Dialog({ open, onClose, title, subtitle, children, footer, size = 'md', initialFocus }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -28,15 +30,33 @@ export default function Dialog({ open, onClose, title, subtitle, children, foote
     if (!el) return
     if (live && !el.open) {
       el.showModal()
-      initialFocus?.current?.focus()
+      if (!byTouch()) initialFocus?.current?.focus()
     } else if (!live && el.open) {
       el.close()
     }
   }, [live, initialFocus])
 
+  const typed = useRef(false)
+  const [asking, setAsking] = useState(false)
+  const keep = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (asking) keep.current?.focus()
+  }, [asking])
+  /** Closes, or asks first. Says which. */
+  const away = () => {
+    if (typed.current) setAsking(true)
+    else onClose()
+    return !typed.current
+  }
+  const swipe = useSwipeAway(ref, away)
+  useAboveKeyboard(ref, live)
+
   return (
     <dialog
       ref={ref}
+      onInput={() => {
+        typed.current = true
+      }}
       className={`dialog dialog--${size}`}
       aria-labelledby={titleId}
       onCancel={(e) => {
@@ -44,12 +64,12 @@ export default function Dialog({ open, onClose, title, subtitle, children, foote
         onClose()
       }}
       onClick={(e) => {
-        if (e.target === ref.current) onClose()
+        if (e.target === ref.current) away()
       }}
     >
       {open && (
         <div className="dialog-inner">
-          <header className="dialog-head">
+          <header className="dialog-head" {...swipe}>
             <div>
               <h2 id={titleId} className="dialog-title">
                 {title}
@@ -61,7 +81,19 @@ export default function Dialog({ open, onClose, title, subtitle, children, foote
             </button>
           </header>
           <div className="dialog-body">{children}</div>
-          {footer && <footer className="dialog-foot">{footer}</footer>}
+          {asking ? (
+            <footer className="dialog-foot dialog-ask" role="alertdialog" aria-label="Discard what you typed?">
+              <span>Discard what you typed?</span>
+              <button ref={keep} type="button" className="btn" onClick={() => setAsking(false)}>
+                Keep editing
+              </button>
+              <button type="button" className="btn btn--danger" onClick={onClose}>
+                Discard
+              </button>
+            </footer>
+          ) : (
+            footer && <footer className="dialog-foot">{footer}</footer>
+          )}
         </div>
       )}
     </dialog>

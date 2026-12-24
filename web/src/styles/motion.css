@@ -339,6 +339,12 @@ button.research {
   transform: scaleY(1.25);
 }
 
+.holding-item summary > .go-mark {
+  transition: transform var(--t-med) var(--ease-out);
+}
+.holding-item[open] summary > .go-mark {
+  transform: rotate(90deg);
+}
 .holding-item[open] .holding-body,
 .fallback[open] > :not(summary) {
   animation: open-in var(--t-med) var(--ease-out);

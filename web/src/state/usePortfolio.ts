@@ -6,6 +6,8 @@ import { MARKET_EVENT } from './useMarket'
 /** Window event fired when bank data changes anywhere; one SSE connection serves every view. */
 export const BANKING_EVENT = 'fos:banking'
 
+const FIRST_RETRY = 3_000
+
 export type LiveStatus = 'connecting' | 'live' | 'offline'
 
 /**
@@ -28,14 +30,16 @@ export function usePortfolio(onError: (message: string) => void) {
   }, [])
 
   const reload = useCallback(
-    async (signal?: AbortSignal) => {
+    async (signal?: AbortSignal): Promise<boolean> => {
       try {
         const d = await api.portfolio(signal)
         version.current = -1
         accept(d)
         setError(null)
+        return true
       } catch (err) {
         if ((err as Error).name !== 'AbortError') setError((err as Error).message)
+        return false
       }
     },
     [accept],
@@ -47,20 +51,74 @@ export function usePortfolio(onError: (message: string) => void) {
     return () => ctrl.abort()
   }, [reload])
 
-  // Live sync. EventSource reconnects by itself; we surface its state as a status dot.
+  // Live sync. EventSource reconnects after a dropped line, but gives up for good when the server refuses it, and a
+  // phone kills it without a word while the app is in the background. So it is opened again after a pause, when the
+  // app comes back, and when the network does; and whatever changed meanwhile is read once it is up.
   useEffect(() => {
-    const es = new EventSource('/api/stream')
-    es.addEventListener('ready', () => setLive('live'))
-    es.addEventListener('change', (e) => {
-      const v = Number((e as MessageEvent<string>).data)
-      if (Number.isFinite(v) && v !== version.current) void reload()
-    })
-    // Statements imported or re-categorised (here, in another tab, or by an agent): the Money view listens.
-    es.addEventListener('banking', () => window.dispatchEvent(new Event(BANKING_EVENT)))
-    // The server refreshed prices or headlines by itself.
-    es.addEventListener('market', () => window.dispatchEvent(new Event(MARKET_EVENT)))
-    es.onerror = () => setLive(es.readyState === EventSource.CLOSED ? 'offline' : 'connecting')
-    return () => es.close()
+    let es: EventSource | null = null
+    let retry: ReturnType<typeof setTimeout> | undefined
+    let wait = FIRST_RETRY
+    let missed = false
+    let hiddenAt = 0
+
+    const open = () => {
+      clearTimeout(retry)
+      es?.close()
+      const s = new EventSource('/api/stream')
+      es = s
+      s.addEventListener('ready', () => {
+        setLive('live')
+        wait = FIRST_RETRY
+        if (missed) {
+          void reload()
+          window.dispatchEvent(new Event(BANKING_EVENT))
+        }
+        missed = false
+      })
+      s.addEventListener('change', (e) => {
+        const v = Number((e as MessageEvent<string>).data)
+        if (Number.isFinite(v) && v !== version.current) void reload()
+      })
+      // Statements imported or re-categorised (here, in another tab, or by an agent): the Money view listens.
+      s.addEventListener('banking', () => window.dispatchEvent(new Event(BANKING_EVENT)))
+      // The server refreshed prices or headlines by itself.
+      s.addEventListener('market', () => window.dispatchEvent(new Event(MARKET_EVENT)))
+      s.onerror = () => {
+        missed = true
+        const gaveUp = s.readyState === EventSource.CLOSED
+        setLive(gaveUp || !navigator.onLine ? 'offline' : 'connecting')
+        if (!gaveUp) return
+        clearTimeout(retry)
+        retry = setTimeout(open, wait)
+        wait = Math.min(wait * 2, 60_000)
+      }
+    }
+    const again = () => {
+      missed = true
+      setLive('connecting')
+      wait = FIRST_RETRY
+      open()
+    }
+    const onShow = () => {
+      if (document.visibilityState === 'hidden') hiddenAt = Date.now()
+      else if (es?.readyState === EventSource.CLOSED || (hiddenAt && Date.now() - hiddenAt > 30_000)) again()
+    }
+    const onOffline = () => {
+      missed = true
+      setLive('offline')
+    }
+
+    open()
+    document.addEventListener('visibilitychange', onShow)
+    window.addEventListener('online', again)
+    window.addEventListener('offline', onOffline)
+    return () => {
+      clearTimeout(retry)
+      es?.close()
+      document.removeEventListener('visibilitychange', onShow)
+      window.removeEventListener('online', again)
+      window.removeEventListener('offline', onOffline)
+    }
   }, [reload])
 
   /** Runs a mutation. Returns true on success; errors are surfaced via onError (field errors rethrown). */

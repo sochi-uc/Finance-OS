@@ -1,10 +1,14 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
 import { ApiError } from '../api/client'
-import type { BudgetLine, Dashboard, Holding, Side, WatchItem } from '../api/types'
+import type { Account, BudgetLine, Dashboard, Holding, Side, WatchItem } from '../api/types'
 import type { MarketState } from './useMarket'
 
 /** Every dialog the app can open, with the data it needs. */
 export type DialogSpec =
+  | { kind: 'add' }
+  | { kind: 'import'; accounts: Account[] }
+  | { kind: 'account' }
+  | { kind: 'position'; holding: Holding }
   | { kind: 'trade'; side: Side; holding?: Holding; ticker?: string }
   | { kind: 'holding'; holding?: Holding }
   | { kind: 'prices' }

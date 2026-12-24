@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 // The parts of the app's motion that CSS can't do alone. The look and timing live in styles/motion.css.
 // Everything here stands still when the device asks for reduced motion.
 
-const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+export const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // ------------------------------------------------------------------ drawn when seen
 

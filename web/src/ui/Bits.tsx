@@ -90,7 +90,10 @@ export function Figure({ label, value, sub, tone: t, onClick, plain }: { label: 
   const cls = `figure-value${t ? ` tone-${t}` : ''}`
   const body = (
     <>
-      <span className="label">{label}</span>
+      <span className="label">
+        {label}
+        {onClick && <Icon name="right" size={13} className="go-mark" />}
+      </span>
       {plain ? <Count className={`${cls} num`}>{value}</Count> : <Money className={cls} intro>{value}</Money>}
       {sub && <span className="figure-sub">{sub}</span>}
     </>

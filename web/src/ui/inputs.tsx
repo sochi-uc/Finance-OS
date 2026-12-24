@@ -61,6 +61,7 @@ export function AmountInput({ value, onChange, sign, big, ref, ...rest }: Native
         }}
         className={`input num${big ? ' input--xl' : ''}`}
         inputMode="decimal"
+        enterKeyHint="done"
         autoComplete="off"
         value={shown}
         onKeyDown={(e) => {

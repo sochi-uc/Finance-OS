@@ -67,7 +67,7 @@ export default function DataTools() {
             open({
               kind: 'confirm',
               title: 'Load sample data?',
-              body: 'Adds example balances, positions, a budget and research cards.',
+              body: 'Adds example balances, positions, a budget and a watchlist.',
               confirm: 'Load sample',
               onConfirm: async () => {
                 const ok = await run(() => api.loadSample())

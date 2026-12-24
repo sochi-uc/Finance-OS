@@ -15,6 +15,8 @@
 - Accounts as a stack of bank cards with amounts beside them, on Overview and Money.
 - New layout throughout: top bar and phone tab bar, new type and colour, linkable sections, lists instead of tables on phones.
 - Hidden amounts are dots, not a blur, and motion throughout: pages, cards, charts, figures, lists, dialogs.
+- Built for the iPhone: swipeable sheets, pull to refresh, tabs that remember their place, clear loading, failed and offline states.
+- One Add menu, a page for each position, search by everyday words, and one name for each thing.
 
 ## Next
 - **Dividends:** corporate-action calendar and automatic dividend ledger entries.

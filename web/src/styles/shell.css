@@ -64,9 +64,11 @@
   font-weight: 540;
   transition: background-color var(--t-fast), color var(--t-fast);
 }
-.nav-link:hover {
-  color: var(--text);
-  background: var(--fill-1);
+@media (hover: hover) {
+  .nav-link:hover {
+    color: var(--text);
+    background: var(--fill-1);
+  }
 }
 .nav-link[aria-current] {
   color: var(--text);
@@ -93,8 +95,10 @@
   font-weight: 650;
   font-size: var(--t-md);
 }
-.avatar:hover {
-  background: var(--hairline-strong);
+@media (hover: hover) {
+  .avatar:hover {
+    background: var(--hairline-strong);
+  }
 }
 .avatar[aria-current] {
   box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text);
@@ -231,8 +235,10 @@
   white-space: nowrap;
   transition: color var(--t-fast);
 }
-.tab-link:hover {
-  color: var(--text);
+@media (hover: hover) {
+  .tab-link:hover {
+    color: var(--text);
+  }
 }
 .tab-link[aria-current] {
   color: var(--text);
@@ -310,10 +316,12 @@
 button.figure {
   transition: background-color var(--t-fast);
 }
-button.figure:hover .label {
-  color: var(--text);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+@media (hover: hover) {
+  button.figure:hover .label {
+    color: var(--text);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 .figure-value {
   font-size: 26px;

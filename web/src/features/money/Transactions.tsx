@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { api, ApiError } from '../../api/client'
 import type { Currency, SpendCategory, Transaction, TransactionFilter, TransactionPage } from '../../api/types'
 import { useApp, useSubmit } from '../../state/actions'
-import { Card, Empty, Field, Money, Segmented, Spinner } from '../../ui/Bits'
+import { Card, Empty, Field, Money, Segmented } from '../../ui/Bits'
 import { FormDialog } from '../../ui/Dialog'
 import { tone } from '../../lib/format'
 import Icon from '../../ui/Icon'
 import { Linger, useGlide } from '../../ui/motion'
 import Select from '../../ui/Select'
+import { WaitingRows } from '../../ui/Waiting'
 import { CATEGORY, CATEGORY_KEYS, fullDate, signedAmount, amount } from './labels'
 
 const PAGE = 50
@@ -47,8 +48,10 @@ export default function Transactions({ accountId, from, filter, onFilter, stamp,
   }
   useEffect(() => () => clearTimeout(debounce.current), [])
 
+  const [loading, setLoading] = useState(true)
   useEffect(() => {
     const c = new AbortController()
+    setLoading(true)
     api
       .transactions({ ...filter, account: accountId, from, offset, limit: PAGE }, c.signal)
       .then((p) => {
@@ -57,6 +60,9 @@ export default function Transactions({ accountId, from, filter, onFilter, stamp,
       })
       .catch((err: Error) => {
         if (err.name !== 'AbortError') setError(err.message)
+      })
+      .finally(() => {
+        if (!c.signal.aborted) setLoading(false)
       })
     return () => c.abort()
   }, [filter, accountId, from, offset, stamp])
@@ -69,7 +75,7 @@ export default function Transactions({ accountId, from, filter, onFilter, stamp,
       <div className="txn-tools">
         <label className="txn-search">
           <Icon name="search" size={16} className="muted" />
-          <input className="input" type="search" placeholder="Search names and descriptions" value={text} onChange={(e) => onType(e.target.value)} aria-label="Search transactions" />
+          <input className="input" type="search" enterKeyHint="search" placeholder="Search payments" value={text} onChange={(e) => onType(e.target.value)} aria-label="Search transactions" />
         </label>
         <Select<SpendCategory | ''>
           label="Category"
@@ -101,9 +107,7 @@ export default function Transactions({ accountId, from, filter, onFilter, stamp,
       )}
 
       {!page ? (
-        <div className="pad">
-          <Spinner label="Loading transactions" />
-        </div>
+        !error && <WaitingRows rows={8} label="Loading transactions" />
       ) : page.total === 0 ? (
         <Empty icon="search" title="Nothing matches" body={filtered ? 'Try a different search or category.' : 'No transactions in this period.'} />
       ) : (
@@ -115,7 +119,7 @@ export default function Transactions({ accountId, from, filter, onFilter, stamp,
             <span aria-hidden="true">·</span>
             <Money>{f(page.sumOut)} out</Money>
           </p>
-          <div className="table-wrap">
+          <div className="table-wrap" aria-busy={loading}>
             <table className="table txn-table">
               <thead>
                 <tr>

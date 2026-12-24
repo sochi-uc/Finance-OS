@@ -101,7 +101,7 @@ export default function Overview({ go }: { go: Go }) {
             <ul className="rows">
               {data.holdings.slice(0, 8).map((h) => (
                 <li key={h.ticker}>
-                  <Position h={h} onOpen={() => open({ kind: 'trade', side: 'buy', holding: h })} />
+                  <Position h={h} onOpen={() => open({ kind: 'position', holding: h })} />
                 </li>
               ))}
             </ul>
@@ -148,6 +148,7 @@ function Position({ h, onOpen }: { h: Holding; onOpen: () => void }) {
         <Money className="row-title">{ngn(h.valueNgn)}</Money>
         {q ? <Delta value={q.changePct} size="sm" /> : <span className="muted small">typed price</span>}
       </span>
+      <Icon name="right" size={16} className="go-mark" />
     </button>
   )
 }
@@ -156,10 +157,10 @@ function Position({ h, onOpen }: { h: Holding; onOpen: () => void }) {
 function Activity({ data, go }: { data: Dashboard; go: Go }) {
   return (
     <Card
-      title="Recent activity"
+      title="Recent changes"
       action={
-        <button type="button" className="link-btn" onClick={() => go('journal')}>
-          Journal <Icon name="right" size={14} />
+        <button type="button" className="link-btn" onClick={() => go('journal', 'changes')}>
+          See all <Icon name="right" size={14} />
         </button>
       }
     >
@@ -264,10 +265,10 @@ function Welcome() {
           <Icon name="sparkle" size={26} />
         </span>
         <h1>Welcome to Finance OS</h1>
-        <p>Your net worth, Naira and dollar positions, budget and research in one private place. Start with your balances, or explore with sample data.</p>
+        <p>Your net worth, Naira and dollar positions, budget and research in one private place. Start with your cash, or explore with sample data.</p>
         <div className="welcome-actions">
           <button type="button" className="btn btn--primary btn--lg" onClick={() => open({ kind: 'balances' })}>
-            Set my balances
+            Enter my cash
           </button>
           <button type="button" className="btn btn--lg" onClick={() => open({ kind: 'holding' })}>
             Add a position

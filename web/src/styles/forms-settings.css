@@ -73,9 +73,11 @@
   font-size: 13px;
   font-weight: 600;
 }
-.chips .chip-btn:hover {
-  background: var(--accent-soft);
-  color: var(--accent);
+@media (hover: hover) {
+  .chips .chip-btn:hover {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
 }
 .source:not(.is-on) {
   color: var(--text-3);
@@ -107,8 +109,10 @@
   border-radius: 50%;
   color: var(--text-2);
 }
-.chip button:hover {
-  background: var(--fill-2);
+@media (hover: hover) {
+  .chip button:hover {
+    background: var(--fill-2);
+  }
 }
 .inline-save {
   display: grid;
@@ -131,10 +135,15 @@
   cursor: pointer;
   transition: border-color var(--t-fast), background-color var(--t-fast);
 }
-.drop:hover,
 .drop.is-over {
   border-color: var(--accent);
   background: var(--accent-soft);
+}
+@media (hover: hover) {
+  .drop:hover {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
 }
 .drop.has-file {
   border-style: solid;
@@ -278,8 +287,10 @@
   min-height: 24px;
   font-size: var(--t-sm);
 }
-.feeds a:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .feeds a:hover {
+    text-decoration: underline;
+  }
 }
 
 .setting {
@@ -406,9 +417,11 @@
   font-size: 13.5px;
   color: var(--text-2);
 }
-.mail-line:hover {
-  background: var(--fill-1);
-  color: var(--text);
+@media (hover: hover) {
+  .mail-line:hover {
+    background: var(--fill-1);
+    color: var(--text);
+  }
 }
 .mail-banks > li + li {
   margin-top: 24px;

@@ -138,13 +138,16 @@ web/src
 ├── state/        usePortfolio (server-authoritative + SSE) · useMoney · useMarket · useMail · actions (dialog bus, form errors) · prefs (theme, privacy, routing, hotkeys)
 ├── features/     Overview · Investments · Cash · Money (+ money/: Wallet, Transactions, Reconcile, dialogs, labels) · Budget · Research · Journal · Settings (+ settings/: BankEmail, MarketSettings, Security, Data) · dialogs · CommandPalette · Workspace · AuthScreen
 ├── ui/           BankCard · News · inputs (AmountInput, TickerInput, SecretInput, FileDrop, Switch) · Icon/BrandMark · Dialog/FormDialog (native <dialog>) · Select (listbox) · charts (Area, Donut, Sparkline, Range, FlowBars, Meter) · Toasts · Bits · Rows · motion
-└── styles/       tokens (light-dark()) · base · parts (buttons, cards, rows) · shell (bars, page layout) · wallet · pages · forms-settings · motion
+└── styles/       tokens (light-dark()) · base · parts (buttons, cards, rows) · shell (bars, page layout) · wallet · pages · forms-settings · motion · touch
 ```
 
 - **Look:** the bank cards are the only loud colour. Everything else is ink on a quiet surface, blue only for links, focus and charts. One typeface, Bricolage Grotesque (OFL, served by the app itself), chosen because it has a real ₦.
 - **Navigation:** a top bar on wide screens and a tab bar on phones. Sections inside a page are links (`#/money/activity/<account>`), so the back button and bookmarks work.
 - **The wallet** (`money/Wallet.tsx`, `styles/wallet.css`): cards lie in a stack of constant height and only transforms move, so opening one never shifts the page and can be interrupted halfway. Arrow keys walk through the cards.
 - **Motion** (`styles/motion.css`, `ui/motion.tsx`): no library. CSS does the look and timing; the code adds what CSS can't: drawing charts when they are seen, counting figures, gliding rows, sliding the marker between links and letting a dialog finish closing. Only transform, opacity and clip-path move, apart from the two budget graphics. A counted figure always ends on the exact text the formatter wrote, hidden amounts never count, and the command menu has no motion. All of it is off under `prefers-reduced-motion`.
+- **Phones** (`styles/touch.css`, `ui/touch.tsx`): nothing to tap is smaller than 44 by 44. Tabs remember their section and place; tapping the current one goes to the top. Sheets close with a swipe, sit above the keyboard, and ask first if something was typed. Pulling down refreshes. Hover styles only apply where there is a mouse.
+- **States:** pressed, loading (placeholder shapes, `ui/Waiting.tsx`), empty, failed and offline each have a look and say so in words. The live stream reconnects by itself and re-reads what it missed; a reply cut off halfway counts as a failure, never as an empty answer.
+- **Finding things:** the + opens one list of everything you can add (`features/AddMenu.tsx`). Search groups what you can do and where you can go, and knows other words for each. A chevron marks a row or figure that opens something.
 
 ## Upgrade path
 
