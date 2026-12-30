@@ -28,7 +28,6 @@ ASP.NET Core 10 · React 19 + TypeScript · SQLite · server-sent live sync
 - **Privacy mode** (`H`) swaps every balance, amount, unit count, return and chart for dots of one fixed length. The figures leave the page entirely; public market prices stay. Press **⌘K** for any page or action.
 - **Agents and scripts:** per-agent API keys, optionally read-only. See [docs/CLAUDE.md](docs/CLAUDE.md).
 - Installable as a PWA, with a mobile tab bar and bottom-sheet dialogs on phones.
-- An iPhone Home Screen and Lock Screen widget through Scriptable: [docs/widget/finance-os.js](docs/widget/finance-os.js).
 
 ## Run it
 
