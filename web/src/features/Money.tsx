@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Account, Cashflow, TransactionFilter } from '../api/types'
-import { ngn, share, usd } from '../lib/format'
+import { ngn, share } from '../lib/format'
 import { hideIn, isHidden, last4 } from '../lib/privacy'
 import { useApp } from '../state/actions'
 import type { Go, MoneySection } from '../state/prefs'
@@ -12,9 +12,10 @@ import { Linger, seen } from '../ui/motion'
 import Select from '../ui/Select'
 import { WaitingRows } from '../ui/Waiting'
 import Budget from './Budget'
-import Cash from './Cash'
+import Dollars from './Cash'
 import { AccountDialog, ImportDialog } from './money/dialogs'
 import { CADENCE, CATEGORY, amount, fullDate, monthYear, shortDate, signedAmount } from './money/labels'
+import Owed from './money/Owed'
 import Reconcile from './money/Reconcile'
 import Transactions from './money/Transactions'
 import Wallet from './money/Wallet'
@@ -174,15 +175,6 @@ export default function Money({ section: tab, account, go }: { section: MoneySec
           {(error && !accounts) || accounts?.length === 0 ? statementBody() : <Wallet accounts={accounts} onActivity={(id) => go('money', 'activity', id)} />}
           <Figures label="Money at a glance">
             <Figure
-              label="Cash to invest"
-              value={ngn(data.valuation.cashNgn)}
-              sub={
-                <>
-                  <Amount>{ngn(data.valuation.ngnCash)}</Amount> + <Amount>{usd(data.valuation.usdCash)}</Amount>
-                </>
-              }
-            />
-            <Figure
               label={plan.unallocated < 0 ? 'Over plan' : 'Left to plan'}
               value={ngn(Math.abs(plan.unallocated))}
               tone={plan.unallocated < 0 ? 'loss' : undefined}
@@ -199,20 +191,8 @@ export default function Money({ section: tab, account, go }: { section: MoneySec
               <Figure label="Monthly spending" value="No data yet" sub="Import a statement" plain />
             )}
           </Figures>
-          <section className="pocket" aria-labelledby="pocket-title">
-            <header className="section-head">
-              <div>
-                <h2 className="section-title" id="pocket-title">
-                  Cash to invest
-                </h2>
-                <p className="muted">What you’ve set aside for buying shares</p>
-              </div>
-              <button type="button" className="btn" onClick={() => open({ kind: 'balances' })} aria-label="Edit cash and debts">
-                <Icon name="pencil" size={15} /> Edit
-              </button>
-            </header>
-            <Cash />
-          </section>
+          <Owed />
+          {(data.valuation.usdCash > 0 || data.valuation.usdFunded > 0) && <Dollars />}
         </>
       ) : tab === 'budget' ? (
         <Budget />

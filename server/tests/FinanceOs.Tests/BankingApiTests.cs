@@ -3,6 +3,8 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using FinanceOs.Infrastructure.Persistence;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace FinanceOs.Tests;
 
@@ -183,5 +185,72 @@ public sealed class BankingApiTests(AppFactory factory) : IClassFixture<AppFacto
         var res = await factory.Browser().GetAsync("/healthz/ready");
         var body = await res.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("Healthy", body.GetProperty("checks").GetProperty("database").GetProperty("status").GetString());
+    }
+
+    // ------------------------------------------------------------------ account numbers
+
+    [Fact]
+    public async Task An_account_number_is_sealed_and_only_a_browser_reads_it_back()
+    {
+        const string number = "0123456789";
+        var c = await factory.SignedInAsync();
+        var saved = await c.PostAsJsonAsync("/api/accounts", new { name = "Broker", institution = "Test", kind = "broker", currency = "NGN", number = "0123 456-789", chn = "c000 111222ab" });
+        Assert.DoesNotContain(number, await saved.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        var account = await Json(saved);
+        var id = account.GetProperty("id").GetString();
+        Assert.Equal(("6789", true), (account.GetProperty("mask").GetString(), account.GetProperty("hasNumber").GetBoolean()));
+        var read = await Json(await c.GetAsync($"/api/accounts/{id}/number"));
+        Assert.Equal((number, "C000111222AB"), (read.GetProperty("number").GetString(), read.GetProperty("chn").GetString()));
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var row = scope.ServiceProvider.GetRequiredService<FinanceDbContext>().Accounts.Single(a => a.Id == Guid.Parse(id!));
+            Assert.DoesNotContain(number, row.SealedNumber, StringComparison.Ordinal);
+            Assert.DoesNotContain("111222", row.SealedChn, StringComparison.Ordinal);
+        }
+
+        var secret = (await Json(await c.PostAsJsonAsync("/api/keys", new { name = "bot", readOnly = false }))).GetProperty("secret").GetString();
+        using var bot = factory.CreateClient();
+        bot.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", secret);
+        Assert.Equal(HttpStatusCode.OK, (await bot.GetAsync("/api/accounts")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await bot.GetAsync($"/api/accounts/{id}/number")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await (await factory.SignedInAsync()).GetAsync($"/api/accounts/{id}/number")).StatusCode);
+
+        var body = new { name = "Broker", institution = "Test", kind = "broker", currency = "NGN" };
+        Assert.True((await Json(await c.PutAsJsonAsync($"/api/accounts/{id}", body))).GetProperty("hasNumber").GetBoolean()); // left out keeps it
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PutAsJsonAsync($"/api/accounts/{id}", new { body.name, body.institution, body.kind, number = "12ab" })).StatusCode);
+        Assert.False((await Json(await c.PutAsJsonAsync($"/api/accounts/{id}", new { body.name, body.institution, body.kind, number = "" }))).GetProperty("hasNumber").GetBoolean());
+    }
+
+    // ------------------------------------------------------------------ to be paid back
+
+    [Fact]
+    public async Task A_payment_can_be_owed_paid_and_outlives_its_account()
+    {
+        var c = await factory.SignedInAsync();
+        var id = await CreateAccount(c);
+        await Json(await c.PostAsync($"/api/accounts/{id}/statements", Upload(Csv)));
+        var rows = (await Json(await c.GetAsync("/api/transactions"))).GetProperty("items").EnumerateArray().ToList();
+        var lunch = rows.First(r => r.GetProperty("amount").GetDecimal() == -1500m).GetProperty("id").GetInt64();
+        var salary = rows.First(r => r.GetProperty("amount").GetDecimal() > 0).GetProperty("id").GetInt64();
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync("/api/repayments", new { transactionId = salary, person = "Mum" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync("/api/repayments", new { transactionId = lunch, person = "Mum", amount = 1501 })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync("/api/repayments", new { transactionId = lunch, person = " " })).StatusCode);
+        var owed = await Json(await c.PostAsJsonAsync("/api/repayments", new { transactionId = lunch, person = " Mum " }));
+        Assert.Equal(("Mum", 1500m), (owed.GetProperty("person").GetString(), owed.GetProperty("amount").GetDecimal()));
+        Assert.Equal(HttpStatusCode.Conflict, (await c.PostAsJsonAsync("/api/repayments", new { transactionId = lunch, person = "Dad" })).StatusCode);
+        await Json(await c.PostAsJsonAsync("/api/repayments", new { person = "Dad", what = "Fuel", amount = 200 }));
+
+        var stranger = await factory.SignedInAsync();
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.PostAsJsonAsync("/api/repayments", new { transactionId = lunch, person = "Mum" })).StatusCode);
+        var key = owed.GetProperty("id").GetString();
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.PutAsJsonAsync($"/api/repayments/{key}/paid", new { paid = true })).StatusCode);
+
+        Assert.NotEqual(JsonValueKind.Null, (await Json(await c.PutAsJsonAsync($"/api/repayments/{key}/paid", new { paid = true }))).GetProperty("paidOn").ValueKind);
+        (await c.DeleteAsync($"/api/accounts/{id}")).EnsureSuccessStatusCode();
+        var list = (await Json(await c.GetAsync("/api/repayments"))).EnumerateArray().ToList();
+        Assert.Equal(["Dad", "Mum"], list.Select(r => r.GetProperty("person").GetString()!)); // still owed first
+        Assert.Equal(JsonValueKind.Null, list[1].GetProperty("transactionId").ValueKind);
     }
 }

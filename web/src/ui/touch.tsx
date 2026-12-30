@@ -112,6 +112,11 @@ export function PullToRefresh({ onRefresh }: { onRefresh: () => Promise<unknown>
     const move = (e: TouchEvent) => {
       const t = e.touches[0]
       if (!from || !t) return
+      if ('dragging' in document.documentElement.dataset) {
+        from = null // the finger is carrying something
+        show(0)
+        return
+      }
       const down = t.clientY - from.y
       if (window.scrollY > 0 || (!pull && Math.abs(t.clientX - from.x) > Math.abs(down))) {
         from = null

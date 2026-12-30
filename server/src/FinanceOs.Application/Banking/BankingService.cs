@@ -1,4 +1,5 @@
 using FinanceOs.Application.Common;
+using FinanceOs.Application.Mail;
 using FinanceOs.Domain;
 using FinanceOs.Domain.Banking;
 using FinanceOs.Domain.Portfolios;
@@ -17,6 +18,9 @@ public sealed class BankingService(
     IEnumerable<IStatementReader> readers,
     IChangeNotifier notifier,
     PortfolioService portfolioService,
+    ISecretBox box,
+    IMailStore mail,
+    IMailChecker checker,
     TimeProvider clock)
 {
     public const long MaxFileBytes = 10 * 1024 * 1024;
@@ -50,6 +54,7 @@ public sealed class BankingService(
         try
         {
             account = Account.Create(pid, r.Name, r.Institution, kind, currency, r.Mask, clock.GetUtcNow());
+            SaveNumbers(actor.OwnerId, account, r);
             if (r.Balance is { } b) account.SetBalance(b, r.BalanceAsOf ?? Today());
         }
         catch (DomainException ex)
@@ -71,6 +76,7 @@ public sealed class BankingService(
         try
         {
             account.Update(r.Name, r.Institution, kind, r.Mask);
+            SaveNumbers(actor.OwnerId, account, r);
             if (r.Balance is { } b) account.SetBalance(b, r.BalanceAsOf ?? Today());
         }
         catch (DomainException ex)
@@ -80,7 +86,51 @@ public sealed class BankingService(
 
         portfolios.Append(ActivityEvent.Create(pid, clock.GetUtcNow(), actor.Name, $"Updated account {account.Name}"));
         var stats = await store.GetAccountStatsAsync(pid, ct);
-        return await CommitAsync(actor, ToDto(account, stats.GetValueOrDefault(account.Id)), ct);
+        var opens = r.Number is { Length: > 0 } && await RetryStatementsAsync(pid, account, ct);
+        var saved = await CommitAsync(actor, ToDto(account, stats.GetValueOrDefault(account.Id)), ct);
+        if (saved.IsSuccess && opens) checker.RequestCheck(actor.OwnerId, always: true);
+        return saved;
+    }
+
+    /// <summary>The whole account number, for the owner's own screen.</summary>
+    public async Task<Result<AccountNumberDto>> GetNumberAsync(string ownerId, Guid id, CancellationToken ct)
+    {
+        var account = await store.GetAccountAsync(await PortfolioIdAsync(ownerId, ct), id, ct);
+        return account is null ? Result<AccountNumberDto>.NotFound() : Result<AccountNumberDto>.Ok(new AccountNumberDto(
+            box.Open(ownerId, NumberUse(account, "number"), account.SealedNumber) ?? string.Empty,
+            box.Open(ownerId, NumberUse(account, "chn"), account.SealedChn) ?? string.Empty));
+    }
+
+    private void SaveNumbers(string ownerId, Account account, AccountRequest r)
+    {
+        if (r.Number is { } raw)
+        {
+            var number = Account.CleanNumber(raw);
+            account.SetNumber(number, number.Length == 0 ? string.Empty : box.Seal(ownerId, NumberUse(account, "number"), number));
+        }
+
+        if (r.Chn is { } rawChn)
+        {
+            var chn = Account.CleanChn(rawChn);
+            account.SetChn(chn.Length == 0 ? string.Empty : box.Seal(ownerId, NumberUse(account, "chn"), chn));
+        }
+    }
+
+    private static string NumberUse(Account a, string what) => $"account-{what}-{a.Id:N}";
+
+    /// <summary>Statements that were waiting for a password may open now that the number is known.</summary>
+    private async Task<bool> RetryStatementsAsync(Guid pid, Account account, CancellationToken ct)
+    {
+        if (await mail.GetAsync(pid, ct) is not { Status: MailLinkStatus.Connected } link) return false;
+        var accounts = await store.GetAccountsAsync(pid, ct);
+        var any = false;
+        foreach (var bank in BankMail.All.Where(b => b.Password is not null && MailSync.Target(link.For(b.Bank), b, accounts)?.Id == account.Id))
+        {
+            await mail.RetryAsync(pid, bank.Bank, ct);
+            any = true;
+        }
+
+        return any;
     }
 
     public async Task<Result<bool>> DeleteAccountAsync(Actor actor, Guid id, CancellationToken ct)
@@ -121,7 +171,9 @@ public sealed class BankingService(
         ParsedStatement parsed;
         try
         {
-            parsed = await Task.Run(() => reader.Read(content, password, ct), ct).WaitAsync(ParseTimeout, ct);
+            var number = box.Open(actor.OwnerId, NumberUse(account, "number"), account.SealedNumber);
+            var derived = number is null ? null : BankMail.PasswordFor(account, number);
+            parsed = await Task.Run(() => Open(reader, content, password, derived, ct), ct).WaitAsync(ParseTimeout, ct);
         }
         catch (StatementPasswordException ex)
         {
@@ -187,7 +239,7 @@ public sealed class BankingService(
         foreach (var line in parsed.Lines)
         {
             if (line.Signed == 0) continue;
-            var (category, source) = Categoriser.Classify(line.Narration, line.Counterparty, line.Signed, holders, rules);
+            var (category, source) = Categoriser.Classify(line.Narration, line.Counterparty, line.Signed, holders, rules, account.Kind);
             var baseKey = BankTransaction.FingerprintOf(line.PostedOn, line.Signed, line.Balance, line.Narration, 0);
             var occurrence = seen.TryGetValue(baseKey, out var n) ? n + 1 : 0;
             seen[baseKey] = occurrence;
@@ -197,14 +249,32 @@ public sealed class BankingService(
             else matched.Add(tx.Fingerprint);
         }
 
-        var (repeats, confirmed) = StatementMatcher.Match(added, near.Where(t => !matched.Contains(t.Fingerprint)));
+        var (repeats, confirmed, replaced) = StatementMatcher.Match(added, near.Where(t => !matched.Contains(t.Fingerprint)));
         added.RemoveAll(repeats.Contains);
+        // Anyone who was to pay one of these back still is: their entry moves to the statement's own line.
+        if (confirmed.Count > 0)
+        {
+            var owed = (await store.GetRepaymentsAsync(pid, ct)).Where(r => r.TransactionId is not null).ToList();
+            foreach (var (alert, line) in replaced)
+                owed.FirstOrDefault(r => r.TransactionId == alert.Id)?.MoveTo(line);
+        }
+
         store.RemoveRange(confirmed);
 
         record.Record(added.Count - confirmed.Count, parsed.Lines.Count - added.Count);
         store.AddRange(added);
         store.Add(record);
-        account.Observe(parsed.Closing, parsed.To);
+        if (account.Kind == AccountKind.Broker && record.Verified)
+        {
+            var imports = (await store.GetImportsAsync(pid, ct)).Where(i => i.AccountId == account.Id).Append(record);
+            var stored = await store.GetRowsAsync(account.Id, DateOnly.MinValue, DateOnly.MaxValue, ct);
+            BrokerBalance.Settle(account, imports, stored.Except(confirmed).ToList(), []);
+        }
+        else
+        {
+            account.Observe(parsed.Closing, parsed.To);
+        }
+
         portfolios.Append(ActivityEvent.Create(pid, now, actor.Name,
             $"Imported {account.Name} statement {parsed.From:dd MMM} to {parsed.To:dd MMM yyyy}: {record.Added} new, {record.Skipped + confirmed.Count} already there" +
             (issues.Count == 0 ? ", totals verified" : $", {issues.Count} mismatch{(issues.Count == 1 ? "" : "es")}")));
@@ -212,6 +282,19 @@ public sealed class BankingService(
         var dto = new ImportResultDto(record.Id, account.Id, account.Name, parsed.Source, parsed.From, parsed.To, parsed.Opening, parsed.Closing,
             record.TotalIn, record.TotalOut, parsed.Lines.Count, record.Added, record.Skipped, confirmed.Count, record.Verified, issues);
         return await CommitAsync(actor, dto, ct);
+    }
+
+    /// <summary>Tries what was typed or saved first, then the password the bank makes out of the account number.</summary>
+    private static ParsedStatement Open(IStatementReader reader, ReadOnlyMemory<byte> content, string? password, string? derived, CancellationToken ct)
+    {
+        try
+        {
+            return reader.Read(content, password ?? derived, ct);
+        }
+        catch (StatementPasswordException) when (password is not null && derived is not null && derived != password)
+        {
+            return reader.Read(content, derived, ct);
+        }
     }
 
     // ------------------------------------------------------------------ transactions
@@ -295,11 +378,12 @@ public sealed class BankingService(
         var accounts = await store.GetAccountsAsync(pid, ct);
         var holders = accounts.Select(a => a.HolderName).Where(h => h.Length > 0).Distinct().ToList();
         var rules = await store.GetRulesAsync(pid, ct);
+        var kinds = accounts.ToDictionary(a => a.Id, a => a.Kind);
         var rows = await store.GetForUpdateAsync(pid, MaxAnalysisRows, ct);
         var changed = 0;
         foreach (var t in rows)
         {
-            var (category, source) = Categoriser.Classify(t.Narration, t.Counterparty, t.Amount, holders, rules);
+            var (category, source) = Categoriser.Classify(t.Narration, t.Counterparty, t.Amount, holders, rules, kinds.GetValueOrDefault(t.AccountId));
             if (t.Recategorise(category, source)) changed++;
         }
 
@@ -325,7 +409,8 @@ public sealed class BankingService(
         else
         {
             // Naira accounts only when combining, so amounts in different currencies are never added together.
-            scope = accounts.Where(a => a.Currency == Currency.NGN).ToList();
+            // Broker cash is left out: money going there was already counted as invested when it left the bank.
+            scope = accounts.Where(a => a.Currency == Currency.NGN && a.Kind != AccountKind.Broker).ToList();
         }
 
         var rows = scope.Count == 0 ? [] : await store.GetFlowsAsync(pid, scope.Select(a => a.Id).ToList(), from, to, MaxAnalysisRows, ct);
@@ -371,5 +456,5 @@ public sealed class BankingService(
 
     private static AccountDto ToDto(Account a, AccountStats? s) => new(
         a.Id, a.Name, a.Institution, Wire.Key(a.Kind), a.Currency.ToString(), a.Mask, a.Balance, a.BalanceAsOf,
-        s?.Count ?? 0, s?.FirstOn, s?.LastOn, a.HolderName.Length > 0);
+        s?.Count ?? 0, s?.FirstOn, s?.LastOn, a.HolderName.Length > 0, a.SealedNumber.Length > 0);
 }

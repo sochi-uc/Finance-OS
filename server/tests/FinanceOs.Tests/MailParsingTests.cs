@@ -44,6 +44,10 @@ internal static class Emails
         <tr><td>Value Date</td><td>{date}</td></tr><tr><td>Available Balance</td><td>{balance}</td></tr></table></td></tr></table>
         """;
 
+    public const string BambooFrom = "Bamboo <notifications@mg.investbamboo.com>";
+    public static string Bamboo(string amount, string date) =>
+        $"<div><p>Hi Ada,</p><p>Your deposit is complete.</p><p><b>Amount deposited:</b> ₦{amount}</p><p><b>Date:</b> {date} 16:48 PM</p></div>";
+
     public const string Opay = """
         <div><p>Dear Ada,</p><p>Your transfer of <b>₦1,250.00</b> is successful. Your available balance is <b>₦8,750.50</b>.</p>
         <span>Name</span><em>JANE ROE</em><span>Bank</span><em>Test Bank</em><span>Account Number</span><em>0000000000</em>
@@ -147,11 +151,29 @@ public sealed class MailParsingTests
         alert.Recategorise(SpendCategory.Food, CategorySource.Manual);
         var first = Tx(3, -500, 900, Guid.NewGuid(), "statement wording");
         var second = Tx(3, -500, 400, Guid.NewGuid(), "statement wording 2");
-        var (repeats, confirmed) = StatementMatcher.Match([second, first], [alert]);
+        var (repeats, confirmed, _) = StatementMatcher.Match([second, first], [alert]);
         Assert.Empty(repeats);
         Assert.Same(alert, Assert.Single(confirmed));
         Assert.Equal((SpendCategory.Food, CategorySource.Manual), (first.Category, first.CategorySource)); // the hand-picked category moves to the right twin
         Assert.Equal(CategorySource.Rule, second.CategorySource);
+    }
+
+    [Fact]
+    public void A_bamboo_deposit_is_read_without_a_balance()
+    {
+        var a = Reader.ReadAlert(Mail(Emails.BambooFrom, "Bamboo Wallet Deposit Completed", "", Emails.Bamboo("9,850.00", "7, December 2026")), MailBank.Bamboo)!;
+        Assert.Equal((new DateOnly(2026, 12, 7), 9_850m, (decimal?)null), (a.PostedOn, a.Amount, a.Balance));
+        Assert.Null(Reader.ReadAlert(Mail(Emails.BambooFrom, "News", "", "<p>Amount: ₦5.00</p>"), MailBank.Bamboo));
+    }
+
+    [Fact]
+    public void Statement_passwords_come_from_the_account_number()
+    {
+        static Domain.Banking.Account Of(string bank, AccountKind kind = AccountKind.Bank) => Domain.Banking.Account.Create(Guid.NewGuid(), bank, bank, kind, Currency.NGN, "", DateTimeOffset.UnixEpoch);
+        Assert.Equal("34567", BankMail.PasswordFor(Of("UBA"), "0123456789"));
+        Assert.Equal("0123456789", BankMail.PasswordFor(Of("Access Bank"), "0123456789"));
+        Assert.Null(BankMail.PasswordFor(Of("UBA"), "12345678"));
+        Assert.Null(BankMail.PasswordFor(Of("Bamboo", AccountKind.Broker), "0123456789"));
     }
 
     // ------------------------------------------------------------------ any bank's PDF table
@@ -186,6 +208,61 @@ public sealed class MailParsingTests
         Assert.Contains("GROCERIES", s.Lines[0].Narration, StringComparison.OrdinalIgnoreCase);
         Assert.Empty(StatementVerifier.Verify(s));
         Assert.DoesNotContain("012345", s.ToString(), StringComparison.Ordinal); // only the last four digits leave the reader
+    }
+
+    /// <summary>Access: a day's fee above its transfer, references in a column, three-line rows, and a wrong printed closing.</summary>
+    private static byte[] UntidyPdf(string totals)
+    {
+        using var b = new PdfDocumentBuilder();
+        var font = b.AddStandard14Font(Standard14Font.Helvetica);
+        var page = b.AddPage(PageSize.A4);
+        void At(double x, double y, string s) => page.AddText(s, 8, new PdfPoint(x, y), font);
+        void Right(double x, double y, string s) => At(x - page.MeasureText(s, 8, new PdfPoint(0, 0), font)[^1].EndBaseLine.X, y, s);
+        At(30, 800, "Period: NOVEMBER 1ST, 2026 TO NOVEMBER 30TH, 2026");
+        At(30, 788, "Currency Opening Balance Debits Credits Closing Balance"); At(30, 776, totals);
+        At(30, 752, "Opening Balance: 1,000.00"); At(30, 740, "Closing Balance: 1,440.00");
+        At(30, 700, "Date"); At(100, 700, "Narration"); At(290, 700, "Ref"); Right(420, 700, "Debits"); Right(490, 700, "Credits"); Right(560, 700, "Balance");
+        At(30, 680, "02/11/2026"); At(100, 680, "FEE FOR TRF"); At(290, 680, "AB12"); Right(420, 680, "10.00"); Right(560, 680, "890.00");
+        At(30, 656, "02/11/2026"); At(100, 656, "TRF TO JANE"); At(290, 656, "AB12"); Right(420, 656, "100.00"); Right(560, 656, "900.00");
+        At(100, 646, "SECOND PART"); At(100, 636, "THIRDPART");
+        At(30, 620, "03/11/2026"); At(100, 620, "GIFT FROM JOHN"); Right(490, 620, "500.00"); Right(560, 620, "1,390.00");
+        return b.Build();
+    }
+
+    [Fact]
+    public void An_untidy_table_is_put_in_order()
+    {
+        var s = new PdfStatementReader().Read(UntidyPdf("NGN 1,000.00 110.00 500.00 1,440.00"), null, CancellationToken.None);
+        Assert.Equal((new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30), 1_000m, 1_390m), (s.From, s.To, s.Opening, s.Closing));
+        Assert.Equal([-100m, -10m, 500m], s.Lines.Select(l => l.Signed));
+        Assert.Equal("TRF TO JANE SECOND PART THIRDPART", s.Lines[0].Narration);
+        Assert.Equal("GIFT FROM JOHN", s.Lines[2].Narration);
+        Assert.Empty(StatementVerifier.Verify(s));
+    }
+
+    [Fact]
+    public void A_wrong_closing_is_only_forgiven_when_the_banks_own_totals_agree() =>
+        Assert.NotEmpty(StatementVerifier.Verify(new PdfStatementReader().Read(UntidyPdf("NGN 1,000.00 60.00 500.00 1,440.00"), null, CancellationToken.None)));
+
+    [Fact]
+    public void Letters_printed_twice_for_bold_are_read_once()
+    {
+        using var b = new PdfDocumentBuilder();
+        var font = b.AddStandard14Font(Standard14Font.Helvetica);
+        var page = b.AddPage(PageSize.A4);
+        void At(double x, double y, string s, bool bold = false)
+        {
+            page.AddText(s, 8, new PdfPoint(x, y), font);
+            if (bold) page.AddText(s, 8, new PdfPoint(x + 0.2, y), font);
+        }
+
+        At(30, 720, "2026-11-01 to 2026-11-30", true);
+        At(30, 700, "Date"); At(120, 700, "Purpose"); At(300, 700, "Credit"); At(400, 700, "Debit"); At(500, 700, "Balance");
+        At(30, 680, "2026-11-04"); At(120, 680, "Deposit"); At(295, 680, "250.00"); At(400, 680, "-"); At(505, 680, "300.00", true);
+        At(30, 660, "2026-11-05"); At(120, 660, "Ngx trade"); At(300, 660, "-"); At(395, 660, "301.00"); At(505, 660, "-1.00", true);
+        var s = new PdfStatementReader().Read(b.Build(), null, CancellationToken.None);
+        Assert.Equal((new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30), 50m, -1m), (s.From, s.To, s.Opening, s.Closing));
+        Assert.Empty(StatementVerifier.Verify(s));
     }
 
     [Fact]

@@ -76,7 +76,7 @@ Because every mutation returns the full dashboard, the client never computes bal
 
 - **Aggregate** (loaded whole, small): `Portfolios`, `Holdings`, `BudgetLines`, `Watchlist`.
 - **Append-only history** (written alongside, read with limits): `Ledger`, `Activity`, `Notes`, `FxQuotes`, `NetWorthSnapshots` (one row per month, overwritten within the month).
-- **Money**: `Accounts` (one small aggregate each, referenced by portfolio id, last 4 digits only), `BankTransactions` (append-only, unique per account by a fingerprint of date, amount, balance and narration), `StatementImports` (audit record of each upload and whether it added up), `CategoryRules` (payees the owner taught).
+- **Money**: `Accounts` (one small aggregate each, referenced by portfolio id, last 4 digits in the clear, the whole number sealed if the owner saves it), `BankTransactions` (append-only, unique per account by a fingerprint of date, amount, balance and narration), `StatementImports` (audit record of each upload and whether it added up), `CategoryRules` (payees the owner taught), `Repayments` (who owes the owner; outlives the payment and never moves a balance). A broker's emails carry no balance, so `BrokerBalance` works it out: the last statement that adds up plus every emailed movement since.
 - **Security**: `AspNet*` Identity tables, `ApiKeys` (SHA-256 hash and prefix only).
 
 ## Money: from statement to insight

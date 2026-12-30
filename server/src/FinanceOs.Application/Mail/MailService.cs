@@ -21,10 +21,11 @@ public sealed record MailDto(
 
 /// <param name="AccountId">The owner's own choice; null while the app picks.</param>
 /// <param name="FilesInto">The account emails actually go to; null when there is none to use.</param>
+/// <param name="PasswordFromNumber">The account's saved number gives the password, so there is nothing to type.</param>
 /// <param name="HasPassword">Whether a statement password is saved. The password itself is never sent back.</param>
 public sealed record MailBankDto(
     string Key, string Name, string AlertFrom, string? StatementFrom, bool Alerts, bool Statements, Guid? AccountId, Guid? FilesInto,
-    bool HasPassword, string PasswordHint, int Added, int Locked, int Unread);
+    bool HasPassword, bool PasswordFromNumber, string PasswordHint, int Added, int Locked, int Unread);
 
 public sealed record MailRecentDto(string Bank, string Kind, DateTimeOffset ReceivedAt, string Outcome, int Added, string Detail);
 
@@ -225,8 +226,10 @@ public sealed partial class MailService(
             BankMail.All.Select(b =>
             {
                 var s = link.For(b.Bank);
+                var target = MailSync.Target(s, b, accounts);
                 return new MailBankDto(b.Key, b.Name, b.AlertFrom, b.StatementFrom, s.Alerts, s.Statements && b.StatementFrom is not null, s.AccountId,
-                    MailSync.Target(s, b, accounts)?.Id, s.StatementPassword.Length > 0, b.PasswordHint, Count(b.Bank, MailOutcome.Imported),
+                    target?.Id, s.StatementPassword.Length > 0,
+                    target is { SealedNumber.Length: > 0 } && b.Password is not null && b.Pick([target]) is not null, b.PasswordHint, Count(b.Bank, MailOutcome.Imported),
                     Count(b.Bank, MailOutcome.Locked), Count(b.Bank, MailOutcome.Unreadable, MailOutcome.NotTrusted, MailOutcome.NoAccount));
             }).ToList(),
             (await mail.RecentAsync(pid, RecentTake, ct)).Select(m => new MailRecentDto(BankMail.Of(m.Bank).Name, Low(m.Kind), m.ReceivedAt, Low(m.Outcome), m.Added, m.Detail)).ToList());

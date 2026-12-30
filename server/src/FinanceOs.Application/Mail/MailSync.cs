@@ -210,7 +210,7 @@ public sealed class MailSync(
             }
             else if (r.Errors is not null && r.Errors.ContainsKey("password"))
             {
-                entry.Set(MailOutcome.Locked, 0, password is null ? "Needs the statement password." : "The saved password didn't open it.");
+                entry.Set(MailOutcome.Locked, 0, password is null && account.SealedNumber.Length == 0 ? "Needs the statement password." : "Neither the saved password nor the account number opened it.");
             }
             else
             {
@@ -284,7 +284,7 @@ public sealed class MailSync(
             BankTransaction tx;
             try
             {
-                var (category, source) = Categoriser.Classify(a.Narration, a.Counterparty, a.Amount, holders, rules);
+                var (category, source) = Categoriser.Classify(a.Narration, a.Counterparty, a.Amount, holders, rules, account.Kind);
                 tx = BankTransaction.Create(account, a.PostedOn, a.ValueOn, a.Narration, a.Counterparty, a.Amount, a.Balance, category, source, null, 0, a.Reference);
                 account.LearnHolder(a.HolderName);
             }
@@ -295,7 +295,7 @@ public sealed class MailSync(
             }
 
             var twin = filed.Where(r => r.Amount == tx.Amount && StatementMatcher.Gap(r, tx) <= StatementMatcher.Days
-                    && (r.Balance is { } b ? b == tx.Balance : r.PostedOn == tx.PostedOn))
+                    && (r.Balance is { } b && tx.Balance is { } mine ? b == mine : r.PostedOn == tx.PostedOn))
                 .MinBy(r => StatementMatcher.Gap(r, tx));
             if (twin is not null) filed.Remove(twin);
             if (twin is not null || !known.Add(tx.Fingerprint) || covered.Any(i => i.PeriodFrom <= tx.PostedOn && tx.PostedOn < i.PeriodTo))
@@ -307,6 +307,12 @@ public sealed class MailSync(
             fresh.Add(tx);
             entry.Set(MailOutcome.Imported, 1);
             if (tx.Balance is { } balance) account.Observe(balance, tx.PostedOn);
+        }
+
+        if (account.Kind == AccountKind.Broker && fresh.Count > 0)
+        {
+            var later = await banking.GetRowsAsync(account.Id, DateOnly.MinValue, DateOnly.MaxValue, ct);
+            BrokerBalance.Settle(account, covered, later, fresh);
         }
 
         banking.AddRange(fresh);

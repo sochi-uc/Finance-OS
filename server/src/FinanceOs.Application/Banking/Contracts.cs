@@ -2,8 +2,13 @@ namespace FinanceOs.Application.Banking;
 
 // ---------------------------------------------------------------- requests
 
+/// <param name="Number">The whole account number: null keeps the saved one, empty forgets it.</param>
 public sealed record AccountRequest(
-    string? Name, string? Institution, string? Kind, string? Currency, string? Mask, decimal? Balance, DateOnly? BalanceAsOf);
+    string? Name, string? Institution, string? Kind, string? Currency, string? Mask, decimal? Balance, DateOnly? BalanceAsOf,
+    string? Number = null, string? Chn = null);
+
+/// <summary>The whole numbers, for the owner to read and copy. Only ever sent to a signed-in browser.</summary>
+public sealed record AccountNumberDto(string Number, string Chn);
 
 public sealed record CategoryRequest(string? Category, bool? Remember);
 
@@ -14,7 +19,7 @@ public sealed record TransactionQuery(
 
 public sealed record AccountDto(
     Guid Id, string Name, string Institution, string Kind, string Currency, string Mask, decimal Balance, DateOnly? BalanceAsOf,
-    int Transactions, DateOnly? FirstOn, DateOnly? LastOn, bool HasHolder);
+    int Transactions, DateOnly? FirstOn, DateOnly? LastOn, bool HasHolder, bool HasNumber);
 
 public sealed record ImportResultDto(
     Guid ImportId, Guid AccountId, string AccountName, string Source, DateOnly From, DateOnly To, decimal Opening, decimal Closing,

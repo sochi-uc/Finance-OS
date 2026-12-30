@@ -27,6 +27,7 @@ public abstract class MailRig(AppFactory factory)
     protected const string ClientSecret = "invented-client-secret-1234";
     protected const string Token = "invented-refresh-token";
     protected const string PdfPassword = "invented-pdf-password";
+    protected const string NumberPassword = "0123456789";
 
     protected static DateOnly Day(int ago) => DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-ago);
     protected static string Stamp(int ago) => Day(ago).ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture);
@@ -89,7 +90,7 @@ public abstract class MailRig(AppFactory factory)
         public string Name => "Locked";
         public bool CanRead(string fileName, ReadOnlySpan<byte> head) => head.StartsWith("LOCKED"u8);
         public ParsedStatement Read(ReadOnlyMemory<byte> content, string? password, CancellationToken ct) =>
-            password == PdfPassword ? CsvLike.Read(Encoding.UTF8.GetString(content.Span[6..])) : throw new StatementPasswordException("Password needed.");
+            password is PdfPassword or NumberPassword ? CsvLike.Read(Encoding.UTF8.GetString(content.Span[6..])) : throw new StatementPasswordException("Password needed.");
     }
 
     /// <summary>date|narration|signed amount|balance per line.</summary>
@@ -141,7 +142,7 @@ public abstract class MailRig(AppFactory factory)
         client.DefaultRequestHeaders.Add("X-Finance-Client", "web");
         (await client.PostAsJsonAsync("/api/auth/register", new { email, password = "correct horse battery staple", displayName = "Ada" })).EnsureSuccessStatusCode();
         foreach (var name in accounts)
-            await Json(await client.PostAsJsonAsync("/api/accounts", new { name, institution = name, kind = name == "OPay" ? "wallet" : "bank", currency = "NGN", mask = "" }));
+            await Json(await client.PostAsJsonAsync("/api/accounts", new { name, institution = name, kind = name == "OPay" ? "wallet" : name == "Bamboo" ? "broker" : "bank", currency = "NGN", mask = "" }));
         var rig = new Rig(app, inbox, client, email);
         if (connect) Assert.Equal("/#/settings/email?connected", await ConnectAsync(rig));
         return rig;
@@ -333,6 +334,31 @@ public sealed class MailImportApiTests(AppFactory factory) : MailRig(factory), I
         Assert.Equal("reconnect", (await rig.Mail()).GetProperty("status").GetString());
     }
 
+    [Fact]
+    public async Task Bamboo_deposits_credit_the_card_and_a_statement_settles_it()
+    {
+        var rig = await SetUpAsync(accounts: "Bamboo");
+        string Said(int ago) => Day(ago).ToString("d, MMMM yyyy", CultureInfo.InvariantCulture);
+        rig.Inbox.Add("b1", 5, Emails.BambooFrom, "Bamboo Wallet Deposit Completed", "mg.investbamboo.com", Emails.Bamboo("9,850.00", Said(5)));
+        rig.Inbox.Add("b2", 1, Emails.BambooFrom, "Bamboo Wallet Deposit Completed", "mg.investbamboo.com", Emails.Bamboo("4,850.00", Said(1)));
+        rig.Inbox.Add("b3", 1, Emails.BambooFrom, "Bamboo Wallet Deposit Completed", "evil.example", Emails.Bamboo("1,000,000.00", Said(1)));
+        await rig.CheckAsync();
+        await rig.CheckAsync();
+        Assert.Equal(14_700m, (await rig.Account("Bamboo")).GetProperty("balance").GetDecimal());
+
+        // The statement has the first deposit and a trade. The second deposit came after it and still counts.
+        var id = (await rig.Account("Bamboo")).GetProperty("id").GetString();
+        var csv = $"Date,Description,Debit,Credit,Balance\n{Day(5):yyyy-MM-dd},Deposit,,9850.00,10000.00\n{Day(3):yyyy-MM-dd},Ngx trade,8000.00,,2000.00\n";
+        using var form = new MultipartFormDataContent { { new ByteArrayContent(Encoding.UTF8.GetBytes(csv)), "file", "bamboo.csv" } };
+        await Json(await rig.Client.PostAsync($"/api/accounts/{id}/statements", form));
+        Assert.Equal(6_850m, (await rig.Account("Bamboo")).GetProperty("balance").GetDecimal());
+        var rows = await rig.Rows();
+        Assert.Equal(3, rows.Count);
+        Assert.Equal(["investing", "self", "self"], rows.Select(r => r.GetProperty("category").GetString()!).Order(StringComparer.Ordinal));
+        var flow = await Json(await rig.Client.GetAsync("/api/cashflow"));
+        Assert.Equal(0, flow.GetProperty("totals").GetProperty("transactions").GetInt32()); // counted when it left the bank
+    }
+
     // ------------------------------------------------------------------ statements
 
     [Fact]
@@ -366,6 +392,40 @@ public sealed class MailImportApiTests(AppFactory factory) : MailRig(factory), I
         rig.Inbox.Add("u9", 0, Emails.UbaFrom, "", "ubagroup.com", Emails.Uba("DEBIT ALERT", "50.00", "SMS CHARGE", $"{Stamp(4)} 18:00", "8,450.00"));
         await rig.CheckAsync();
         Assert.Equal(3, (await rig.Rows()).Count);
+    }
+
+    [Fact]
+    public async Task Someone_who_owes_you_still_does_when_the_statement_replaces_the_alert()
+    {
+        var rig = await SetUpAsync(accounts: "UBA");
+        rig.Inbox.Add("u1", 5, Emails.UbaFrom, "", "ubagroup.com", Emails.Uba("DEBIT ALERT", "1,500.00", "MOB/UTO/JANE ROE/lunch", $"{Stamp(5)} 14:01", "8,500.00"));
+        await rig.CheckAsync();
+        var alert = (await rig.Rows())[0].GetProperty("id").GetInt64();
+        await Json(await rig.Client.PostAsJsonAsync("/api/repayments", new { transactionId = alert, person = "Jane" }));
+
+        await Json(await rig.Client.PutAsJsonAsync("/api/mail/banks/uba", new { password = PdfPassword }));
+        rig.Inbox.Add("s1", 1, "uba.estatement@ubagroup.com", "MY Bank Statement", "ubagroup.com", "", Statement($"{Day(6):yyyy-MM-dd}|GIFT|10000|10000\n{Day(5):yyyy-MM-dd}|MOB UTO JANE ROE|-1500|8500"));
+        await rig.CheckAsync();
+        var line = (await rig.Rows()).Single(r => r.GetProperty("amount").GetDecimal() == -1500m);
+        Assert.False(line.GetProperty("fromAlert").GetBoolean());
+        var owed = Assert.Single((await Json(await rig.Client.GetAsync("/api/repayments"))).EnumerateArray());
+        Assert.Equal(line.GetProperty("id").GetInt64(), owed.GetProperty("transactionId").GetInt64());
+    }
+
+    [Fact]
+    public async Task Saving_the_account_number_opens_the_statements_that_were_waiting()
+    {
+        var rig = await SetUpAsync(accounts: "Access Bank");
+        rig.Inbox.Add("s1", 1, BankMail.All.First(b => b.Key == "access").StatementFrom!, "Statement", "accessbankplc.com", "", Statement($"{Day(6):yyyy-MM-dd}|GIFT|10000|10000"));
+        await rig.CheckAsync();
+        Assert.Equal(1, (await rig.Bank("access")).GetProperty("locked").GetInt32());
+
+        var id = (await rig.Account("Access Bank")).GetProperty("id").GetString();
+        await Json(await rig.Client.PutAsJsonAsync($"/api/accounts/{id}", new { name = "Access Bank", institution = "Access Bank", kind = "bank", currency = "NGN", number = NumberPassword }));
+        Assert.True((await rig.Bank("access")).GetProperty("passwordFromNumber").GetBoolean());
+        await rig.CheckAsync();
+        Assert.Equal(0, (await rig.Bank("access")).GetProperty("locked").GetInt32());
+        Assert.Equal(10_000m, (await rig.Account("Access Bank")).GetProperty("balance").GetDecimal());
     }
 
     [Fact]

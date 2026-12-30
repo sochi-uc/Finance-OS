@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { api } from '../api/client'
 import type { Dashboard, Holding, NewsItem } from '../api/types'
-import { ago, month, ngn, ownPct, price, share, signed, tone, usd } from '../lib/format'
+import { ago, month, ngn, ownPct, price, share, signed, tone } from '../lib/format'
 import { hideIn, isHidden } from '../lib/privacy'
 import { useApp } from '../state/actions'
 import { dayMove } from '../state/dayMove'
@@ -14,6 +14,7 @@ import Icon from '../ui/Icon'
 import { seen } from '../ui/motion'
 import { Rows } from '../ui/Rows'
 import { NewsList } from '../ui/News'
+import { owedTotal, stillOwed, useRepayments } from './money/useRepayments'
 import Wallet from './money/Wallet'
 import { MIN_HISTORY } from './Research'
 
@@ -27,6 +28,8 @@ const SLICE_COLORS: Record<string, string> = {
 export default function Overview({ go }: { go: Go }) {
   const { data, market, open } = useApp()
   const accounts = useAccounts()
+  const owed = useRepayments()
+  const owers = new Set(stillOwed(owed.list).map((r) => r.person.toLowerCase())).size
   const v = data.valuation
   const day = dayMove(data.holdings, data.settings.fxRate, market.quote)
   // Your own names first, then Nigeria, then the world. The sort is stable, so each group stays newest first.
@@ -74,13 +77,9 @@ export default function Overview({ go }: { go: Go }) {
           onClick={() => go('investments')}
         />
         <Figure
-          label="Cash to invest"
-          value={ngn(v.cashNgn)}
-          sub={
-            <>
-              <Money>{ngn(v.ngnCash)}</Money> + <Money>{usd(v.usdCash)}</Money>
-            </>
-          }
+          label="Owed to you"
+          value={ngn(owedTotal(owed.list))}
+          sub={owers === 0 ? 'nobody owes you' : `by ${owers} ${owers === 1 ? 'person' : 'people'}`}
           onClick={() => go('money', 'cash')}
         />
         <Figure label="Savings rate" value={share(data.budgetSummary.savingsRatePct)} sub="of monthly income, by your plan" onClick={() => go('money', 'budget')} plain />

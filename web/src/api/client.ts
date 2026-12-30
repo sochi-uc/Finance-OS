@@ -14,6 +14,7 @@ import type {
   NewsFeed,
   ProblemDetails,
   Reconcile,
+  Repayment,
   Recategorised,
   Side,
   SpendCategory,
@@ -148,6 +149,12 @@ export const api = {
   addAccount: (a: AccountInput) => post<Account>('/accounts', a),
   updateAccount: (id: string, a: AccountInput) => put<Account>(`/accounts/${id}`, a),
   removeAccount: (id: string) => del<void>(`/accounts/${id}`),
+  accountNumber: (id: string, signal?: AbortSignal) => request<{ number: string; chn: string }>(`/accounts/${id}/number`, { signal }),
+  repayments: (signal?: AbortSignal) => request<Repayment[]>('/repayments', { signal }),
+  addRepayment: (r: { transactionId?: number; person: string; amount: number; what?: string; note?: string }) => post<Repayment>('/repayments', r),
+  updateRepayment: (id: string, r: { person: string; amount: number; note?: string }) => put<Repayment>(`/repayments/${id}`, r),
+  markRepaid: (id: string, paid: boolean) => put<Repayment>(`/repayments/${id}/paid`, { paid }),
+  removeRepayment: (id: string) => del<void>(`/repayments/${id}`),
   importStatement: (accountId: string, file: File, password: string) => {
     const form = new FormData()
     form.append('file', file)

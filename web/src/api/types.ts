@@ -175,6 +175,20 @@ export interface Account {
   firstOn: string | null
   lastOn: string | null
   hasHolder: boolean
+  /** The whole number is saved; read it with api.accountNumber. */
+  hasNumber: boolean
+}
+
+export interface Repayment {
+  id: string
+  transactionId: number | null
+  person: string
+  amount: number
+  currency: Currency
+  what: string
+  note: string
+  on: string
+  paidOn: string | null
 }
 
 export interface AccountInput {
@@ -185,6 +199,9 @@ export interface AccountInput {
   mask?: string
   balance?: number
   balanceAsOf?: string
+  /** Left out keeps the saved one; empty forgets it. */
+  number?: string
+  chn?: string
 }
 
 export interface ImportResult {
@@ -432,7 +449,7 @@ export interface NewsFeed {
 
 // ------------------------------------------------------------------ bank email
 
-export type MailBankKey = 'uba' | 'access' | 'opay'
+export type MailBankKey = 'uba' | 'access' | 'opay' | 'bamboo'
 
 export interface MailBank {
   key: MailBankKey
@@ -446,6 +463,8 @@ export interface MailBank {
   /** Where emails actually go; null when there is no account to use. */
   filesInto: string | null
   hasPassword: boolean
+  /** The account number gives the password, so there is nothing to type. */
+  passwordFromNumber: boolean
   passwordHint: string
   added: number
   locked: number

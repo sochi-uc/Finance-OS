@@ -5,12 +5,14 @@ namespace FinanceOs.Domain.Banking;
 /// <summary>
 /// A bank account, wallet, broker cash balance or card. Its own small aggregate, referenced from the
 /// portfolio by id, so importing hundreds of transactions never loads or locks the portfolio.
-/// Only the last few digits of the account number are ever kept (<see cref="Mask"/>).
+/// Only the last few digits of the account number are readable here (<see cref="Mask"/>). When the owner saves the
+/// whole number it arrives already sealed by the application layer.
 /// </summary>
 public sealed class Account
 {
     public const int NameMax = 60;
     public const int MaskDigits = 4;
+    public const int SealedMax = 1_000;
 
     private Account() { }
 
@@ -23,6 +25,12 @@ public sealed class Account
 
     /// <summary>Trailing digits of the account number, e.g. "36". Used to refuse a statement for another account.</summary>
     public string Mask { get; private set; } = string.Empty;
+
+    /// <summary>The whole account number, encrypted; empty when the owner hasn't saved it. For a broker, the CSCS number.</summary>
+    public string SealedNumber { get; private set; } = string.Empty;
+
+    /// <summary>A broker's clearing house number (CHN), encrypted; empty when there is none.</summary>
+    public string SealedChn { get; private set; } = string.Empty;
 
     /// <summary>Name printed on statements; transfers to or from it are moves between the owner's own accounts.</summary>
     public string HolderName { get; private set; } = string.Empty;
@@ -49,6 +57,38 @@ public sealed class Account
         Kind = kind;
         Mask = NormaliseMask(mask);
         Version++;
+    }
+
+    /// <summary>Keeps the whole number, sealed, and shows its last digits. An empty number forgets it.</summary>
+    public void SetNumber(string number, string sealedNumber)
+    {
+        SealedNumber = number.Length == 0 ? string.Empty : sealedNumber;
+        if (number.Length > 0) Mask = NormaliseMask(number);
+        Version++;
+    }
+
+    public void SetChn(string sealedChn)
+    {
+        SealedChn = sealedChn;
+        Version++;
+    }
+
+    /// <summary>An account number as typed or pasted: spaces and dashes go, anything else that isn't a digit is refused.</summary>
+    public static string CleanNumber(string raw)
+    {
+        var s = new string(raw.Where(c => !char.IsWhiteSpace(c) && c != '-').ToArray());
+        if (s.Length > 0 && (s.Length is < 6 or > 20 || !s.All(char.IsAsciiDigit)))
+            throw new DomainException("number", "An account number is 6 to 20 digits.");
+        return s;
+    }
+
+    /// <summary>A clearing house number, which mixes letters and digits.</summary>
+    public static string CleanChn(string raw)
+    {
+        var s = new string(raw.Where(c => !char.IsWhiteSpace(c) && c != '-').ToArray()).ToUpperInvariant();
+        if (s.Length > 0 && (s.Length is < 6 or > 20 || !s.All(char.IsAsciiLetterOrDigit) || !s.Any(char.IsAsciiDigit)))
+            throw new DomainException("chn", "A CHN is 6 to 20 letters and digits.");
+        return s;
     }
 
     /// <summary>Sets the balance by hand, e.g. for a wallet with no statements.</summary>
@@ -99,7 +139,7 @@ public sealed class Account
     public static string Tail(string? bankMask) =>
         new((bankMask ?? string.Empty).Reverse().TakeWhile(char.IsAsciiDigit).Reverse().ToArray());
 
-    /// <summary>Keeps at most the last four digits, so a full account number is never stored.</summary>
+    /// <summary>Keeps at most the last four digits, so the readable part never holds a full account number.</summary>
     public static string NormaliseMask(string? raw)
     {
         var digits = new string((raw ?? string.Empty).Where(char.IsAsciiDigit).ToArray());

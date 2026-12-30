@@ -47,6 +47,7 @@ internal sealed partial class BankMailReader : IBankMailReader
                 MailBank.Uba => Uba(Pairs(Cells(html), UbaLabels)),
                 MailBank.Access => Access(mail.Subject, Pairs(Cells(html), AccessLabels)),
                 MailBank.Opay => Opay(html),
+                MailBank.Bamboo => Bamboo(html, mail.Id),
                 _ => null,
             };
         }
@@ -113,6 +114,18 @@ internal sealed partial class BankMailReader : IBankMailReader
         var on = Date(Ordinal().Replace(when, "$1"), "MMM d, yyyy HH:mm:ss", "MMM d, yyyy HH:mm", "MMM d, yyyy");
         return new ParsedAlert(string.Empty, string.Empty, "NGN", on, on, -Money(sentence.Groups["amount"].Value), Money(sentence.Groups["balance"].Value),
             v.TryGetValue("Bank", out var bank) && bank.Length > 0 ? $"{to} · {bank}" : to, Narration.Counterparty(to), v.GetValueOrDefault("Transaction No.", when));
+    }
+
+    /// <summary>
+    /// A finished deposit: "Amount deposited: ₦49,850.00", "Date: 27, December 2026 11:58 AM". It is what reached the
+    /// wallet, after Bamboo's own fee, so it is less than what left the bank. No balance is given.
+    /// </summary>
+    private static ParsedAlert? Bamboo(string html, string reference)
+    {
+        var m = BambooDeposit().Match(string.Join(' ', Chunks(html)));
+        if (!m.Success) return null;
+        var on = Date(m.Groups["date"].Value, "d, MMMM yyyy");
+        return new ParsedAlert(string.Empty, string.Empty, "NGN", on, on, Money(m.Groups["amount"].Value), null, "Deposit", "Deposit", reference);
     }
 
     // ------------------------------------------------------------------ layout
@@ -206,5 +219,7 @@ internal sealed partial class BankMailReader : IBankMailReader
     [GeneratedRegex(@"^(?<a>[^/]+)/MOB\d?/UT[OU]/(?<b>[^/]+)", Opts, TimeoutMs)] private static partial Regex Between();
     [GeneratedRegex(@"transfer of\s*(?:₦|NGN|N)?\s*(?<amount>[\d,]+(?:\.\d{1,2})?)\s+is successful.{0,80}?available balance is\s*(?:₦|NGN|N)?\s*(?<balance>[\d,]+(?:\.\d{1,2})?)", Opts, TimeoutMs)]
     private static partial Regex OpaySentence();
+    [GeneratedRegex(@"Amount deposited:\s*₦\s*(?<amount>[\d,]+(?:\.\d{1,2})?)\s+Date:\s*(?<date>\d{1,2}, [A-Z]+ \d{4})", Opts, TimeoutMs)]
+    private static partial Regex BambooDeposit();
     [GeneratedRegex(@"\b(\d{1,2})(?:st|nd|rd|th)\b", Opts, TimeoutMs)] private static partial Regex Ordinal();
 }

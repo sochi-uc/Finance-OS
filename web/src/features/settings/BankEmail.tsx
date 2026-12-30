@@ -333,7 +333,7 @@ function Setup({ view, onView, onCancel }: { view: MailView; onView: (v: MailVie
 
 // ------------------------------------------------------------------ one bank
 
-const INSTITUTION = { uba: 'UBA', access: 'Access Bank', opay: 'OPay' } as const
+const INSTITUTION = { uba: 'UBA', access: 'Access Bank', opay: 'OPay', bamboo: 'Bamboo' } as const
 
 function Bank({ bank: b, accounts, attempt }: { bank: MailBank; accounts: Account[] | null; attempt: Attempt }) {
   const [password, setPassword] = useState('')
@@ -341,15 +341,15 @@ function Bank({ bank: b, accounts, attempt }: { bank: MailBank; accounts: Accoun
   const [busy, setBusy] = useState(false)
   const field = useRef<HTMLInputElement>(null)
   const into = accounts?.find((a) => a.id === b.filesInto)
-  const usable = (accounts ?? []).filter((a) => a.kind !== 'broker')
+  const usable = (accounts ?? []).filter((a) => (a.kind === 'broker') === (b.key === 'bamboo'))
   const on = b.alerts || b.statements
   const save = (patch: Parameters<typeof api.mailBank>[1] | object, done?: string) => attempt(() => api.mailBank(b.key, { accountId: b.accountId, ...patch }), done)
-  const needsPassword = b.statementFrom !== null && b.statements && (!b.hasPassword || asking)
+  const needsPassword = b.statementFrom !== null && b.statements && (asking || (!b.hasPassword && !b.passwordFromNumber))
 
   return (
     <li className={`mail-bank${on ? '' : ' is-off'}`}>
       <span className="mail-bank-card">
-        <CardArt account={{ institution: INSTITUTION[b.key], name: b.name, mask: into?.mask ?? '', kind: 'bank' }} />
+        <CardArt account={{ institution: INSTITUTION[b.key], name: b.name, mask: into?.mask ?? '', kind: b.key === 'bamboo' ? 'broker' : 'bank' }} />
       </span>
       <div className="mail-bank-main">
         <div className="mail-bank-head">
@@ -357,7 +357,7 @@ function Bank({ bank: b, accounts, attempt }: { bank: MailBank; accounts: Accoun
           <span className="muted small">{b.added > 0 ? `${b.added.toLocaleString()} email${b.added === 1 ? '' : 's'} filed` : 'Nothing filed yet'}</span>
         </div>
 
-        <Setting title="Alerts" note={b.key === 'opay' ? 'OPay only emails about money you send.' : b.alertFrom}>
+        <Setting title="Alerts" note={b.key === 'opay' ? 'OPay only emails about money you send.' : b.key === 'bamboo' ? 'Adds each deposit Bamboo confirms, after its fee.' : b.alertFrom}>
           <Switch label={`${b.name} alerts`} on={b.alerts} onChange={(alerts) => void save({ alerts })} />
         </Setting>
         {b.statementFrom && (
@@ -411,13 +411,15 @@ function Bank({ bank: b, accounts, attempt }: { bank: MailBank; accounts: Accoun
                 <div className="field">
                   <span className="field-label">Statement password</span>
                   <span className="saved-line">
-                    <Icon name="check" size={16} stroke={2.2} /> Saved
+                    <Icon name="check" size={16} stroke={2.2} /> {b.hasPassword ? 'Saved' : 'Worked out from the account number'}
                     <button type="button" className="link-btn" onClick={() => setAsking(true)}>
-                      Replace
+                      {b.hasPassword ? 'Replace' : 'Type one instead'}
                     </button>
-                    <button type="button" className="link-btn" onClick={() => void save({ forgetPassword: true }, 'Password forgotten')}>
-                      Forget
-                    </button>
+                    {b.hasPassword && (
+                      <button type="button" className="link-btn" onClick={() => void save({ forgetPassword: true }, 'Password forgotten')}>
+                        Forget
+                      </button>
+                    )}
                   </span>
                 </div>
               )
@@ -429,7 +431,7 @@ function Bank({ bank: b, accounts, attempt }: { bank: MailBank; accounts: Accoun
           <p className="level-note">
             <Icon name="alert" size={16} />
             <span>
-              {b.locked} statement{b.locked === 1 ? ' is' : 's are'} still locked. {b.hasPassword ? 'The saved password didn’t open them.' : 'Add the password to file them.'}
+              {b.locked} statement{b.locked === 1 ? ' is' : 's are'} still locked. {b.hasPassword ? 'The saved password didn’t open them.' : b.passwordFromNumber ? 'The account number didn’t open them.' : 'Add the account number to the card, or the password here.'}
             </span>
           </p>
         )}

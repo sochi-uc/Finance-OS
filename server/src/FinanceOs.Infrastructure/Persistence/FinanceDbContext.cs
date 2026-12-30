@@ -21,6 +21,7 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options)
     public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<BankTransaction> BankTransactions => Set<BankTransaction>();
+    public DbSet<Repayment> Repayments => Set<Repayment>();
     public DbSet<StatementImport> StatementImports => Set<StatementImport>();
     public DbSet<CategoryRule> CategoryRules => Set<CategoryRule>();
 
@@ -159,6 +160,8 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options)
             e.Property(x => x.Institution).IsRequired().HasMaxLength(Account.NameMax);
             e.Property(x => x.HolderName).IsRequired().HasMaxLength(Account.NameMax);
             e.Property(x => x.Mask).IsRequired().HasMaxLength(Account.MaskDigits);
+            e.Property(x => x.SealedNumber).IsRequired().HasMaxLength(Account.SealedMax);
+            e.Property(x => x.SealedChn).IsRequired().HasMaxLength(Account.SealedMax);
             e.Property(x => x.Version).IsConcurrencyToken();
             e.HasOne<Portfolio>().WithMany().HasForeignKey(x => x.PortfolioId).OnDelete(DeleteBehavior.Cascade);
         });
@@ -174,6 +177,21 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options)
             e.Property(x => x.Counterparty).IsRequired().HasMaxLength(BankTransaction.CounterpartyMax);
             e.Property(x => x.Fingerprint).IsRequired().HasMaxLength(32);
             e.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<Repayment>(e =>
+        {
+            e.ToTable("Repayments");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.HasIndex(x => x.PortfolioId);
+            e.HasIndex(x => x.TransactionId).IsUnique();
+            e.Property(x => x.Person).IsRequired().HasMaxLength(Repayment.PersonMax);
+            e.Property(x => x.What).IsRequired().HasMaxLength(Repayment.TextMax);
+            e.Property(x => x.Note).IsRequired().HasMaxLength(Repayment.TextMax);
+            e.HasOne<Portfolio>().WithMany().HasForeignKey(x => x.PortfolioId).OnDelete(DeleteBehavior.Cascade);
+            // Deleting an account takes its transactions with it, but not who still owes you.
+            e.HasOne(x => x.Transaction).WithMany().HasForeignKey(x => x.TransactionId).OnDelete(DeleteBehavior.SetNull);
         });
 
         b.Entity<StatementImport>(e =>

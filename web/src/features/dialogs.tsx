@@ -534,7 +534,7 @@ function BalancesDialog({ onClose }: P) {
       open
       onClose={onClose}
       title="Cash and debts"
-      subtitle="The cash you keep for investing, and what you owe."
+      subtitle="What the app counts as cash in your net worth, and what you owe."
       submitLabel="Save"
       busy={busy}
       canSubmit={isNum(ngnCash) && isNum(usdCash) && isNum(liab)}

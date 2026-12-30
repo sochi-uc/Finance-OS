@@ -3,6 +3,7 @@ import { api } from '../../api/client'
 import type { Account, Transaction } from '../../api/types'
 import { ago, ngn, usd } from '../../lib/format'
 import { isHidden, last4 } from '../../lib/privacy'
+import { useApp } from '../../state/actions'
 import { useMail } from '../../state/useMail'
 import { BANKING_EVENT } from '../../state/usePortfolio'
 import { CardArt, cardTint } from '../../ui/BankCard'
@@ -36,6 +37,7 @@ export default function Wallet({ accounts, onActivity }: { accounts: Account[] |
   const front = Math.max(0, list.findIndex((a) => a.id === picked))
   const chosen = list[front]
   const detail = useCardDetail(chosen)
+  const numbers = useNumbers(chosen)
   const hits = useRef<(HTMLButtonElement | null)[]>([])
 
   const pick = (i: number) => {
@@ -60,14 +62,16 @@ export default function Wallet({ accounts, onActivity }: { accounts: Account[] |
 
   const sum = (ccy: Account['currency']) => list.filter((a) => a.currency === ccy).reduce((s, a) => s + a.balance, 0)
   const changed = () => window.dispatchEvent(new Event(BANKING_EVENT))
+  const edit = () => setDialog({ kind: 'account', account: chosen })
   const actions = chosen && (
     <CardActions
       account={chosen}
       onActivity={() => onActivity(chosen.id)}
       onImport={() => setDialog({ kind: 'import', account: chosen.id })}
-      onEdit={() => setDialog({ kind: 'account', account: chosen })}
+      onEdit={edit}
     />
   )
+  const numberLines = chosen && <Numbers account={chosen} numbers={numbers} onAdd={edit} />
 
   return (
     <section className="wallet" aria-labelledby="wallet-title" aria-busy={!accounts} style={{ '--tint': chosen ? cardTint(chosen) : undefined } as CSSProperties}>
@@ -138,11 +142,14 @@ export default function Wallet({ accounts, onActivity }: { accounts: Account[] |
                           <span className="stack-name">{a.name}</span>
                           <Money className="stack-figure">{amount(a.balance, a.currency)}</Money>
                           <span className="stack-when">{a.balanceAsOf ? `Balance on ${fullDate(a.balanceAsOf)}` : 'No balance yet'}</span>
-                          <span className="stack-when stack-kind">
-                            {KIND[a.kind]}
-                            {a.mask ? ` ending ${last4(a.mask)}` : ''}
-                          </span>
+                          {!a.hasNumber && (
+                            <span className="stack-when stack-kind">
+                              {KIND[a.kind]}
+                              {a.mask ? ` ending ${last4(a.mask)}` : ''}
+                            </span>
+                          )}
                         </div>
+                        {numberLines}
                         {actions}
                       </div>
                     )}
@@ -161,6 +168,7 @@ export default function Wallet({ accounts, onActivity }: { accounts: Account[] |
           )}
 
           <div className="wallet-panel">
+            {numberLines}
             {chosen && <CardDetail account={chosen} detail={detail} />}
             {actions}
           </div>
@@ -179,6 +187,63 @@ export default function Wallet({ accounts, onActivity }: { accounts: Account[] |
         }
       </Linger>
     </section>
+  )
+}
+
+interface Numbers {
+  number: string
+  chn: string
+}
+
+/** The open card's numbers. Asked for as it opens, because a phone only lets a tap copy what is already there. */
+function useNumbers(account: Account | undefined): Numbers | null {
+  const [got, setGot] = useState<{ of: Account; numbers: Numbers } | null>(null)
+  useEffect(() => {
+    if (!account?.hasNumber) return
+    const c = new AbortController()
+    api.accountNumber(account.id, c.signal).then((numbers) => setGot({ of: account, numbers }), () => {})
+    return () => c.abort()
+  }, [account])
+  return account?.hasNumber && got?.of.id === account.id ? got.numbers : null
+}
+
+/** The account number with a button to copy it. For a broker these are the CSCS and clearing house numbers. */
+function Numbers({ account, numbers, onAdd }: { account: Account; numbers: Numbers | null; onAdd: () => void }) {
+  const { toast } = useApp()
+  const broker = account.kind === 'broker'
+  if (!account.hasNumber) {
+    return (
+      <div className="card-numbers">
+        <button type="button" className="link-btn" onClick={onAdd}>
+          <Icon name="plus" size={14} /> {broker ? 'Add your CSCS number' : 'Add account number'}
+        </button>
+      </div>
+    )
+  }
+  const lines = [
+    { label: broker ? 'CSCS' : 'Account number', value: numbers?.number ?? '' },
+    ...(numbers?.chn ? [{ label: 'CHN', value: numbers.chn }] : []),
+  ]
+  return (
+    <dl className="card-numbers">
+      {lines.map((l) => (
+        <div key={l.label}>
+          <dt>{l.label}</dt>
+          <dd>
+            <span className="num">{!numbers ? <span className="ghost" /> : isHidden() ? `•••• ${last4(account.mask)}` : l.value}</span>
+            <button
+              type="button"
+              className="btn btn--sm"
+              disabled={!l.value}
+              aria-label={`Copy the ${account.name} ${l.label}`}
+              onClick={() => navigator.clipboard.writeText(l.value).then(() => toast(`${account.name} ${l.label === 'CHN' ? 'CHN' : 'number'} copied`, 'success'), () => toast('Couldn’t copy it', 'error'))}
+            >
+              <Icon name="copy" size={14} /> <span>Copy</span>
+            </button>
+          </dd>
+        </div>
+      ))}
+    </dl>
   )
 }
 

@@ -41,15 +41,138 @@
   margin: 12px 0;
 }
 
-/* ---------------------------------------------------------------- cash held in the app */
+/* ---------------------------------------------------------------- owed to you */
 
-.pocket {
+.owed {
   display: grid;
   gap: 16px;
 }
+.owed-people {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
+  gap: var(--gap);
+  align-items: start;
+}
+.owed-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.owed-row > .row {
+  flex: 1;
+  min-width: 0;
+}
+.owed-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.owed-names .is-on {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* ---------------------------------------------------------------- hold, drag, drop */
+
+.txn-table tbody tr {
+  cursor: grab;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.txn-table tr.is-held {
+  opacity: 0.35;
+}
+.txn-open {
+  max-width: 100%;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+@media (hover: hover) {
+  .txn-open:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+[data-dragging],
+[data-dragging] * {
+  cursor: grabbing !important;
+}
+.drop-pane {
+  position: fixed;
+  z-index: 60;
+  inset: auto 0 0;
+  padding: 14px var(--edge) calc(20px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--hairline-strong);
+  background: var(--raised);
+  box-shadow: var(--shadow-raised);
+  animation: pane-in 260ms var(--ease-slide);
+}
+@keyframes pane-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+.drop-hint {
+  margin-bottom: 10px;
+  color: var(--text-3);
+  font-size: var(--t-sm);
+  text-align: center;
+}
+.drop-list {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 10px;
+  max-width: 760px;
+  margin: 0 auto;
+}
+.drop-spot {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  min-height: 112px;
+  padding: 12px 8px;
+  border: 1.5px dashed var(--hairline-strong);
+  border-radius: var(--r-inner);
+  color: var(--text-2);
+  line-height: 1.25;
+  text-align: center;
+  transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast);
+}
+.drop-spot.is-over {
+  border-color: var(--accent);
+  border-style: solid;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.drag-ghost {
+  position: fixed;
+  z-index: 61;
+  top: 0;
+  left: 0;
+  max-width: 280px;
+  overflow: hidden;
+  padding: 10px 16px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--r-control);
+  background: var(--raised);
+  box-shadow: var(--shadow-raised);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  will-change: transform;
+}
+.drag-ghost.is-over {
+  border-color: var(--accent);
+}
+
+/* ---------------------------------------------------------------- the dollar wallet */
+
 .purses {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--gap);
 }
 .purse {

@@ -20,6 +20,10 @@ internal static class BankingEndpoints
         var write = app.MapGroup("/api").RequireAuthorization(PortfolioEndpoints.WritePolicy).WithTags("Banking");
 
         read.MapGet("/accounts", (ClaimsPrincipal u, BankingService s, CancellationToken ct) => s.ListAccountsAsync(u.OwnerId(), ct));
+        // Browser session only: a key may set a number but never read one back.
+        app.MapGroup("/api").RequireAuthorization(PortfolioEndpoints.KeysPolicy).WithTags("Banking")
+            .MapGet("/accounts/{id:guid}/number", async (Guid id, ClaimsPrincipal u, BankingService s, CancellationToken ct) =>
+                ToHttp(await s.GetNumberAsync(u.OwnerId(), id, ct)));
         write.MapPost("/accounts", async (AccountRequest body, ClaimsPrincipal u, BankingService s, CancellationToken ct) =>
             ToHttp(await s.CreateAccountAsync(Actor(u), body, ct)));
         write.MapPut("/accounts/{id:guid}", async (Guid id, AccountRequest body, ClaimsPrincipal u, BankingService s, CancellationToken ct) =>
@@ -70,6 +74,16 @@ internal static class BankingEndpoints
             ToHttp(await s.QueryAsync(u.OwnerId(), q, ct)));
         write.MapPut("/transactions/{id:long}/category", async (long id, CategoryRequest body, ClaimsPrincipal u, BankingService s, CancellationToken ct) =>
             ToHttp(await s.RecategoriseAsync(Actor(u), id, body, ct)));
+
+        read.MapGet("/repayments", (ClaimsPrincipal u, RepaymentService s, CancellationToken ct) => s.ListAsync(u.OwnerId(), ct));
+        write.MapPost("/repayments", async (RepaymentRequest body, ClaimsPrincipal u, RepaymentService s, CancellationToken ct) =>
+            ToHttp(await s.AddAsync(Actor(u), body, ct)));
+        write.MapPut("/repayments/{id:guid}", async (Guid id, RepaymentRequest body, ClaimsPrincipal u, RepaymentService s, CancellationToken ct) =>
+            ToHttp(await s.UpdateAsync(Actor(u), id, body, ct)));
+        write.MapPut("/repayments/{id:guid}/paid", async (Guid id, RepaymentPaidRequest body, ClaimsPrincipal u, RepaymentService s, CancellationToken ct) =>
+            ToHttp(await s.MarkAsync(Actor(u), id, body.Paid, ct)));
+        write.MapDelete("/repayments/{id:guid}", async (Guid id, ClaimsPrincipal u, RepaymentService s, CancellationToken ct) =>
+            ToHttp(await s.RemoveAsync(Actor(u), id, ct)));
 
         write.MapPost("/transactions/reclassify", async (ClaimsPrincipal u, BankingService s, CancellationToken ct) =>
             ToHttp(await s.ReclassifyAsync(Actor(u), ct)));

@@ -173,6 +173,42 @@
     transform: translateY(8px);
   }
 }
+.card-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+}
+/* Beside the card the number speaks for itself; two of them need their names. */
+.stack-open .card-numbers > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.stack-open .card-numbers > div:only-child dt {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.stack-open .card-numbers button {
+  pointer-events: auto;
+}
+.card-numbers dt {
+  font-size: var(--t-sm);
+  color: var(--text-3);
+}
+.card-numbers dd {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--t-lg);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.wallet-panel > .card-numbers {
+  display: none;
+}
 .stack--wait .stack-card {
   background: light-dark(#e7eae9, #25292b);
   border: 1px solid var(--hairline);
@@ -370,8 +406,20 @@
     letter-spacing: -0.035em;
     line-height: 1.2;
   }
-  .stack-open > .card-actions {
+  .stack-open > .card-actions,
+  .stack-open > .card-numbers {
     display: none;
+  }
+  .wallet-panel > .card-numbers {
+    display: grid;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .wallet-panel > .card-numbers > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
   }
   .wallet-panel > .card-actions {
     display: flex;
@@ -381,8 +429,22 @@
     flex: 1 1 auto;
   }
 }
+/* Two numbers and their buttons share one line, so the buttons keep only the icon. */
+.stack-open .card-numbers:has(> div + div) .btn {
+  padding: 0 8px;
+}
+.stack-open .card-numbers:has(> div + div) .btn span {
+  display: none;
+}
 /* Tablets and split windows: a smaller card leaves the figures their room. */
 @media (min-width: 721px) and (max-width: 1000px) {
+  .stack-open > .card-numbers:has(> div + div) {
+    display: none;
+  }
+  .wallet-panel > .card-numbers:has(> div + div) {
+    display: flex;
+    margin-bottom: 16px;
+  }
   .wallet {
     --card-w: 300px;
     --pad: 24px;

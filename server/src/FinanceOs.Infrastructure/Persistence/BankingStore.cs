@@ -96,6 +96,12 @@ internal sealed class BankingStore(FinanceDbContext db) : IBankingStore
 
     public void Add(CategoryRule rule) => db.CategoryRules.Add(rule);
 
+    public async Task<IReadOnlyList<Repayment>> GetRepaymentsAsync(Guid portfolioId, CancellationToken ct) =>
+        await db.Repayments.Where(r => r.PortfolioId == portfolioId).Take(RepaymentService.Max).ToListAsync(ct);
+
+    public void Add(Repayment repayment) => db.Repayments.Add(repayment);
+    public void Remove(Repayment repayment) => db.Repayments.Remove(repayment);
+
     public async Task SaveChangesAsync(CancellationToken ct)
     {
         try

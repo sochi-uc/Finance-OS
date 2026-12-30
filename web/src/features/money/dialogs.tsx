@@ -30,10 +30,12 @@ export function AccountDialog({ account, onClose, onDone }: { account?: Account;
   const [institution, setInstitution] = useState(account?.institution ?? '')
   const [kind, setKind] = useState<AccountKind>(account?.kind ?? 'bank')
   const [currency, setCurrency] = useState<Currency>(account?.currency ?? 'NGN')
-  const [mask, setMask] = useState(account?.mask ?? '')
+  const [number, setNumber] = useState<string | null>(null) // null until it's touched, so the saved one stays
+  const [chn, setChn] = useState<string | null>(null)
   const [balance, setBalance] = useState(account && account.transactions === 0 && account.balance ? typed(account.balance) : '')
   const { busy, errors, submit } = useSubmit()
   const first = useRef<HTMLInputElement>(null)
+  const saved = account?.hasNumber ? `Saved, ending ${last4(account.mask)}` : account?.mask ? `Ending ${last4(account.mask)}` : '0123456789'
   const fromStatements = !!account && account.transactions > 0
   const balanceOk = balance.trim() === '' || Number.isFinite(parseAmount(balance))
 
@@ -54,7 +56,9 @@ export function AccountDialog({ account, onClose, onDone }: { account?: Account;
             institution: institution.trim(),
             kind,
             currency,
-            mask: mask.trim() || undefined,
+            mask: account?.mask || undefined,
+            ...(number === null ? {} : { number: number.trim() }),
+            ...(chn === null || kind !== 'broker' ? {} : { chn: chn.trim() }),
             ...(fromStatements || balance.trim() === '' ? {} : { balance: parseAmount(balance), balanceAsOf: new Date().toISOString().slice(0, 10) }),
           }
           const saved = await attempt(toast, () => (account ? api.updateAccount(account.id, body) : api.addAccount(body)))
@@ -89,10 +93,18 @@ export function AccountDialog({ account, onClose, onDone }: { account?: Account;
             ]}
           />
         </Field>
-        <Field label="Last 4 digits" hint="Optional. Used to check a statement belongs here." error={errors.mask}>
-          <input className="input num" inputMode="numeric" value={mask} onChange={(e) => setMask(e.target.value.replace(/\D/g, '').slice(-4))} placeholder="1234" />
+        <Field label={kind === 'broker' ? 'CSCS number' : 'Account number'} error={errors.number ?? errors.mask}>
+          <input className="input num" inputMode="numeric" autoComplete="off" value={number ?? ''} onChange={(e) => setNumber(e.target.value.replace(/[^\d -]/g, ''))} placeholder={saved} maxLength={26} />
         </Field>
       </div>
+      {kind === 'broker' && (
+        <Field label="CHN" hint="Your clearing house number, if you want it at hand." error={errors.chn}>
+          <input className="input num" autoCapitalize="characters" autoComplete="off" spellCheck={false} value={chn ?? ''} onChange={(e) => setChn(e.target.value)} placeholder={account?.hasNumber ? 'Leave empty to keep it' : 'C000000000AB'} maxLength={26} />
+        </Field>
+      )}
+      <p className="field-hint">
+        Optional. Encrypted on your server, so you can copy it from the card. {kind === 'broker' ? '' : 'It also opens UBA and Access statements.'}
+      </p>
       {fromStatements ? (
         <p className="field-hint">The balance comes from your latest statement ({amount(account.balance, account.currency)}{account.balanceAsOf ? ` on ${fullDate(account.balanceAsOf)}` : ''}).</p>
       ) : (

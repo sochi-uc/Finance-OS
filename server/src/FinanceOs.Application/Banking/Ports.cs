@@ -41,6 +41,11 @@ public interface IBankingStore
     Task<IReadOnlyList<CategoryRule>> GetRulesAsync(Guid portfolioId, CancellationToken ct);
     void Add(CategoryRule rule);
 
+    /// <summary>Tracked, every one the owner has.</summary>
+    Task<IReadOnlyList<Repayment>> GetRepaymentsAsync(Guid portfolioId, CancellationToken ct);
+    void Add(Repayment repayment);
+    void Remove(Repayment repayment);
+
     Task SaveChangesAsync(CancellationToken ct);
 }
 

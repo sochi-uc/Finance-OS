@@ -6,8 +6,8 @@ import { Card, Money } from '../ui/Bits'
 import { AreaChart } from '../ui/charts'
 import Icon from '../ui/Icon'
 
-/** Cash held in the portfolio itself: naira and dollar wallets, exchange rate and dollar funding. */
-export default function Cash() {
+/** The dollar wallet: what is in it, what the dollars cost and the exchange rate. Only for people who hold some. */
+export default function Dollars() {
   const { data, open } = useApp()
   const v = data.valuation
   const fx = data.settings.fxRate
@@ -20,18 +20,6 @@ export default function Cash() {
       <div className="purses">
         <article className="purse card">
           <span className="purse-sign" aria-hidden="true">
-            ₦
-          </span>
-          <h3 className="label">Naira</h3>
-          <Money className="purse-value">{ngn(v.ngnCash, true)}</Money>
-          <div className="row-actions">
-            <button type="button" className="btn" onClick={() => open({ kind: 'fund' })}>
-              <Icon name="swap" size={15} /> Buy dollars
-            </button>
-          </div>
-        </article>
-        <article className="purse card">
-          <span className="purse-sign" aria-hidden="true">
             $
           </span>
           <h3 className="label">Dollars</h3>
@@ -42,6 +30,9 @@ export default function Cash() {
           <div className="row-actions">
             <button type="button" className="btn" onClick={() => open({ kind: 'convert' })} disabled={v.usdCash <= 0}>
               <Icon name="swap" size={15} /> Change to Naira
+            </button>
+            <button type="button" className="btn" onClick={() => open({ kind: 'fund' })}>
+              <Icon name="plus" size={15} /> Buy dollars
             </button>
           </div>
         </article>

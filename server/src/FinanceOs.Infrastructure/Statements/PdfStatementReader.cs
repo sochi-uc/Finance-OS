@@ -1,7 +1,9 @@
 using FinanceOs.Application.Banking;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Content;
+using UglyToad.PdfPig.DocumentLayoutAnalysis;
 using UglyToad.PdfPig.Exceptions;
+using UglyToad.PdfPig.Util;
 
 namespace FinanceOs.Infrastructure.Statements;
 
@@ -48,7 +50,8 @@ internal sealed class PdfStatementReader : IStatementReader
             foreach (var page in doc.GetPages())
             {
                 ct.ThrowIfCancellationRequested();
-                pages.Add(Lines(page.GetWords()));
+                // Some makers print bold by setting each letter twice, a hair apart; read once, it is one letter.
+                pages.Add(Lines(DefaultWordExtractor.Instance.GetWords(DuplicateOverlappingTextProcessor.Get(page.Letters))));
             }
 
             if (pages.Count == 0) throw new StatementFormatException("The PDF has no pages.");

@@ -14,21 +14,22 @@ public static class StatementMatcher
 
     /// <returns>
     /// Repeats: lines another statement already brought in, to be skipped. Confirmed: alert rows these lines
-    /// replace; a category chosen by hand moves over to the new row.
+    /// replace; a category chosen by hand moves over to the new row. Replaced: each of those with its new line.
     /// </returns>
-    public static (HashSet<BankTransaction> Repeats, List<BankTransaction> Confirmed) Match(
+    public static (HashSet<BankTransaction> Repeats, List<BankTransaction> Confirmed, List<(BankTransaction Alert, BankTransaction Line)> Replaced) Match(
         IReadOnlyList<BankTransaction> lines, IEnumerable<BankTransaction> stored)
     {
         ArgumentNullException.ThrowIfNull(lines);
         var pool = stored.ToList();
         var repeats = new HashSet<BankTransaction>();
         var confirmed = new List<BankTransaction>();
+        var replaced = new List<(BankTransaction, BankTransaction)>();
         var open = new List<BankTransaction>(lines);
 
         // Same amount and same running balance first: that is the same movement. Then alerts that only agree on the amount.
         Pair((line, row) => row.Balance is { } b && b == line.Balance);
         Pair((_, row) => row.FromAlert);
-        return (repeats, confirmed);
+        return (repeats, confirmed, replaced);
 
         void Pair(Func<BankTransaction, BankTransaction, bool> same)
         {
@@ -45,6 +46,7 @@ public static class StatementMatcher
                 }
 
                 confirmed.Add(row);
+                replaced.Add((row, line));
                 if (row.CategorySource == CategorySource.Manual) line.Recategorise(row.Category, CategorySource.Manual);
             }
         }

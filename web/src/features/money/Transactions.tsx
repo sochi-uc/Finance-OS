@@ -3,12 +3,15 @@ import { api, ApiError } from '../../api/client'
 import type { Currency, SpendCategory, Transaction, TransactionFilter, TransactionPage } from '../../api/types'
 import { useApp, useSubmit } from '../../state/actions'
 import { Card, Empty, Field, Money, Segmented } from '../../ui/Bits'
-import { FormDialog } from '../../ui/Dialog'
+import Dialog, { FormDialog } from '../../ui/Dialog'
 import { tone } from '../../lib/format'
 import Icon from '../../ui/Icon'
 import { Linger, useGlide } from '../../ui/motion'
 import Select from '../../ui/Select'
 import { WaitingRows } from '../../ui/Waiting'
+import { useDragOnto, type Drop } from '../../ui/dragOnto'
+import { OwedDialog, RepaidDialog, names } from './Owed'
+import { stillOwed, useRepayments } from './useRepayments'
 import { CATEGORY, CATEGORY_KEYS, fullDate, signedAmount, amount } from './labels'
 
 const PAGE = 50
@@ -31,7 +34,9 @@ export default function Transactions({ accountId, from, filter, onFilter, stamp,
   const [page, setPage] = useState<TransactionPage | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [text, setText] = useState(filter.q ?? '')
-  const [editing, setEditing] = useState<Transaction | null>(null)
+  const [act, setAct] = useState<{ kind: 'category' | 'owed' | 'repaid' | 'menu'; txn: Transaction } | null>(null)
+  const { list: repayments, reload } = useRepayments()
+  const owed = stillOwed(repayments)
   const rows = useGlide<HTMLTableSectionElement>()
   const offset = filter.offset ?? 0
   const f = (v: number) => amount(v, currency)
@@ -66,6 +71,43 @@ export default function Transactions({ accountId, from, filter, onFilter, stamp,
       })
     return () => c.abort()
   }, [filter, accountId, from, offset, stamp])
+
+  // What can be done with a payment: the pane shows these while it is held, and a tap on it lists them.
+  const dropsFor = (t: Transaction): Drop[] => {
+    const mine = repayments?.find((r) => r.transactionId === t.id)
+    return [
+      ...(t.amount < 0 && !mine ? [{ key: 'owed', icon: 'repeat', label: 'To be paid back', note: 'Say who owes you' }] : []),
+      ...(mine && !mine.paidOn ? [{ key: 'settle', icon: 'check', label: 'Paid back', note: `${mine.person} has paid` }] : []),
+      ...(t.amount > 0 && owed.length > 0 ? [{ key: 'repaid', icon: 'check', label: 'Paid me back', note: 'Tick off what it was for' }] : []),
+      ...(t.category !== 'self' ? [{ key: 'own', icon: 'swap', label: 'My own money', note: 'Moved, not spent' }] : []),
+      { key: 'category', icon: 'tag', label: 'Category', note: CATEGORY[t.category] },
+    ]
+  }
+  const attempt = async (fn: () => Promise<unknown>, said: string) => {
+    try {
+      await fn()
+      toast(said, 'success')
+      void reload()
+      onChanged()
+    } catch (err) {
+      toast((err as Error).message, 'error')
+    }
+  }
+  const choose = (key: string, t: Transaction) => {
+    if (key === 'own') return void attempt(() => api.recategorise(t.id, 'self', false), 'Counted as your own money, not spending')
+    const mine = repayments?.find((r) => r.transactionId === t.id)
+    if (key === 'settle' && mine) return void attempt(() => api.markRepaid(mine.id, true), `${mine.person} paid you back`)
+    setAct({ kind: key as 'category' | 'owed' | 'repaid', txn: t })
+  }
+  const drag = useDragOnto<Transaction>({
+    dropsFor,
+    onDrop: choose,
+    preview: (t) => (
+      <>
+        <span className="strong">{t.counterparty}</span> <Money>{signedAmount(t.amount, currency)}</Money>
+      </>
+    ),
+  })
 
   const set = (patch: TransactionFilter) => onFilter({ ...filter, ...patch, offset: 0 })
   const filtered = !!(filter.q || filter.category || filter.direction)
@@ -135,12 +177,17 @@ export default function Transactions({ accountId, from, filter, onFilter, stamp,
                 </tr>
               </thead>
               <tbody ref={rows}>
-                {page.items.map((t) => (
-                  <tr key={t.id}>
+                {page.items.map((t) => {
+                  const mine = repayments?.find((r) => r.transactionId === t.id)
+                  return (
+                  <tr key={t.id} className={drag.heldItem?.id === t.id ? 'is-held' : undefined} onPointerDown={(e) => drag.start(e, t)}>
                     <td className="nowrap muted">{fullDate(t.postedOn)}</td>
                     <td className="txn-desc">
                       <span className="row-title">
-                        {t.counterparty}
+                        <button type="button" className="txn-open" onClick={() => !drag.wasDragged() && setAct({ kind: 'menu', txn: t })}>
+                          {t.counterparty}
+                        </button>
+                        {mine && <span className={`pill txn-alert pill--${mine.paidOn ? 'gain' : 'warn'}`}>{mine.paidOn ? `${mine.person} paid` : `${mine.person} owes you`}</span>}
                         {t.fromAlert && (
                           <span className="pill txn-alert" title="Read from an alert email. The next statement confirms it.">
                             alert
@@ -152,7 +199,7 @@ export default function Transactions({ accountId, from, filter, onFilter, stamp,
                       </span>
                     </td>
                     <td>
-                      <button type="button" className={`chip-btn txn-cat${t.categorySource === 'manual' ? ' is-manual' : ''}`} onClick={() => setEditing(t)} title="Change category">
+                      <button type="button" className={`chip-btn txn-cat${t.categorySource === 'manual' ? ' is-manual' : ''}`} data-no-drag onClick={() => setAct({ kind: 'category', txn: t })} title="Change category">
                         {CATEGORY[t.category]}
                         {t.categorySource !== 'rule' && <Icon name="check" size={12} stroke={2.2} />}
                       </button>
@@ -162,7 +209,8 @@ export default function Transactions({ accountId, from, filter, onFilter, stamp,
                     </td>
                     <td className="r nowrap muted txn-balance">{t.balance == null ? '' : <Money>{f(t.balance)}</Money>}</td>
                   </tr>
-                ))}
+                  )
+                })}
               </tbody>
             </table>
           </div>
@@ -182,17 +230,56 @@ export default function Transactions({ accountId, from, filter, onFilter, stamp,
         </>
       )}
 
-      <Linger item={editing}>
-        {(txn) => (
-          <CategoryDialog
-            txn={txn}
-            onClose={() => setEditing(null)}
-            onDone={(message) => {
-              toast(message, 'success')
-              onChanged()
-            }}
-          />
-        )}
+      {drag.layer}
+
+      <Linger item={act}>
+        {({ kind, txn }) => {
+          const close = () => setAct(null)
+          const done = () => {
+            void reload()
+            onChanged()
+          }
+          if (kind === 'owed') return <OwedDialog payment={txn} people={names(repayments)} onClose={close} onDone={done} />
+          if (kind === 'repaid') return <RepaidDialog payment={txn} owed={owed} onClose={close} onDone={done} />
+          if (kind === 'menu') {
+            return (
+              <Dialog open size="sm" onClose={close} title={txn.counterparty} subtitle={`${signedAmount(txn.amount, currency)} · ${fullDate(txn.postedOn)}`}>
+                <ul className="rows add-rows">
+                  {dropsFor(txn).map((d) => (
+                    <li key={d.key}>
+                      <button
+                        type="button"
+                        className="row"
+                        onClick={() => {
+                          close()
+                          choose(d.key, txn)
+                        }}
+                      >
+                        <span className="add-icon" aria-hidden="true">
+                          <Icon name={d.icon} size={19} />
+                        </span>
+                        <span className="row-main">
+                          <span className="row-title">{d.label}</span>
+                          <span className="row-sub">{d.note}</span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </Dialog>
+            )
+          }
+          return (
+            <CategoryDialog
+              txn={txn}
+              onClose={close}
+              onDone={(message) => {
+                toast(message, 'success')
+                onChanged()
+              }}
+            />
+          )
+        }}
       </Linger>
     </Card>
   )

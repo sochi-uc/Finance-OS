@@ -8,6 +8,7 @@ public enum MailBank
     Uba = 0,
     Access = 1,
     Opay = 2,
+    Bamboo = 3,
 }
 
 public enum MailLinkStatus

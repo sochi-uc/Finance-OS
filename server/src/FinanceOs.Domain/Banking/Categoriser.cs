@@ -16,7 +16,8 @@ public static partial class Categoriser
     private const int TimeoutMs = 1000;
 
     public static (SpendCategory Category, CategorySource Source) Classify(
-        string narration, string counterparty, decimal amount, IReadOnlyCollection<string> holderNames, IReadOnlyList<CategoryRule> rules)
+        string narration, string counterparty, decimal amount, IReadOnlyCollection<string> holderNames, IReadOnlyList<CategoryRule> rules,
+        AccountKind kind = AccountKind.Bank)
     {
         ArgumentNullException.ThrowIfNull(holderNames);
         ArgumentNullException.ThrowIfNull(rules);
@@ -27,8 +28,18 @@ public static partial class Categoriser
         }
 
         var text = $"{narration} {counterparty}";
+        if (kind == AccountKind.Broker) return (ClassifyBroker(text), CategorySource.Rule);
         if (IsOwnName(text, holderNames)) return (SpendCategory.Self, CategorySource.Rule);
         return (amount > 0 ? ClassifyCredit(text) : ClassifyDebit(text), CategorySource.Rule);
+    }
+
+    /// <summary>Cash at a broker only arrives from, and returns to, the owner's own accounts; the rest is trading.</summary>
+    private static SpendCategory ClassifyBroker(string text)
+    {
+        if (BrokerFee().IsMatch(text) || Fees().IsMatch(text)) return SpendCategory.Fees;
+        if (Dividends().IsMatch(text)) return SpendCategory.Dividends;
+        if (Refund().IsMatch(text)) return SpendCategory.Refund;
+        return Trade().IsMatch(text) ? SpendCategory.Investing : SpendCategory.Self;
     }
 
     private static SpendCategory ClassifyCredit(string text)
@@ -100,6 +111,12 @@ public static partial class Categoriser
 
     [GeneratedRegex(@"\b(?:STAMP\s*DUTY|SMS\s*CHARGE|SMS/SMS|VAT\b|COMMISSION|MAINT(?:ENANCE)?\s*(?:FEE|CHARGE)|ACCOUNT\s*MAINT|CARD\s*(?:MAINT|ISSUANCE|FEE)|TRANSFER\s*FEE|NIP\s*CHARGE|E-?LEVY|EMTL|COT\b|CHARGES?\b|WHT\b|WITHHOLDING)", Opts, TimeoutMs)]
     private static partial Regex Fees();
+
+    [GeneratedRegex(@"\bFEES?\b", Opts, TimeoutMs)]
+    private static partial Regex BrokerFee();
+
+    [GeneratedRegex(@"\b(?:TRADE|BUY|SELL|BOUGHT|SOLD|ORDER|SHARES?)\b", Opts, TimeoutMs)]
+    private static partial Regex Trade();
 
     [GeneratedRegex(@"\b(?:ATM|CASH\s*W(?:ITH)?D(?:RAWA)?L|CWDL|WITHDRAWAL|POS\s*TRF|POS\s*TRANSFER)", Opts, TimeoutMs)]
     private static partial Regex Cash();
