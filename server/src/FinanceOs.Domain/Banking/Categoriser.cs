@@ -134,7 +134,7 @@ public static partial class Categoriser
     [GeneratedRegex(@"\b(?:DIV\b|DIVIDEND|INTEREST|INT\.?\s*PAID|COUPON)", Opts, TimeoutMs)]
     private static partial Regex Dividends();
 
-    [GeneratedRegex(@"\b(?:REVERSAL|RVSL|REFUND|REVERSED)", Opts, TimeoutMs)]
+    [GeneratedRegex(@"^REV/|\b(?:REVERSAL|RVSL|REFUND|REVERSED)", Opts, TimeoutMs)]
     private static partial Regex Refund();
 
     [GeneratedRegex(@"\b(?:SALARY|PAYROLL|STIPEND|WAGES|ALLOWANCE|BONUS|HONORARIUM)", Opts, TimeoutMs)]
