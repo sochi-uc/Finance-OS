@@ -41,7 +41,8 @@ public static class WireFormat
         _ => "adjustment",
     };
 
-    public static DashboardDto ToDashboard(Portfolio p, History h)
+    /// <param name="dividends">What this month really paid; null when no dividend was ever seen, so the typed plan stands.</param>
+    public static DashboardDto ToDashboard(Portfolio p, History h, decimal? dividends)
     {
         var v = p.Value();
         var total = v.InvestmentsNgn + v.CashNgn;
@@ -70,8 +71,12 @@ public static class WireFormat
             new("usd-cash", "Dollar wallet", usdCashNgn, Pct(usdCashNgn, total)),
         };
 
-        var budget = p.Budget.OrderBy(b => b.Category).ThenBy(b => b.Position).ToList();
-        decimal Sum(BudgetCategory c) => budget.Where(b => b.Category == c).Sum(b => b.Amount);
+        // One line can follow the bank, the first income line about dividends: two would count the same money twice.
+        var ordered = p.Budget.OrderBy(b => b.Category).ThenBy(b => b.Position).ToList();
+        var paid = dividends is null ? null : ordered.FirstOrDefault(b =>
+            b.Category == BudgetCategory.Income && b.Item.Contains("dividend", StringComparison.OrdinalIgnoreCase));
+        var budget = ordered.Select(b => new BudgetLineDto(b.Id, Key(b.Category), b.Item, b == paid ? dividends!.Value : b.Amount, b.Notes, b == paid)).ToList();
+        decimal Sum(BudgetCategory c) => budget.Where(b => b.Category == Key(c)).Sum(b => b.Amount);
         var income = Sum(BudgetCategory.Income);
         var savings = Sum(BudgetCategory.Savings);
         var invest = Sum(BudgetCategory.Invest);
@@ -89,7 +94,7 @@ public static class WireFormat
                 v.UnrealizedPnl, v.UnrealizedPnlPct, v.AvgUsdCost, p.UsdFunded),
             holdings,
             allocation,
-            budget.Select(b => new BudgetLineDto(b.Id, Key(b.Category), b.Item, b.Amount, b.Notes)).ToList(),
+            budget,
             summary,
             p.Watchlist.OrderBy(w => w.Position).Select(w => new WatchItemDto(
                 w.Ticker, w.Name, w.Price, w.Support, w.Resistance,

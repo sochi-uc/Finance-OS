@@ -10,6 +10,7 @@ public static class DependencyInjection
         services.AddScoped<PortfolioService>();
         services.AddScoped<Banking.BankingService>();
         services.AddScoped<Banking.RepaymentService>();
+        services.AddScoped<Notices.NoticeService>();
         services.AddSingleton<Markets.MarketBoard>();
         services.AddScoped<Markets.MarketService>();
         services.AddSingleton<Mail.MailSignIns>();

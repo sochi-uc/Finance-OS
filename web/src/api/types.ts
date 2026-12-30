@@ -55,6 +55,8 @@ export interface BudgetLine {
   item: string
   amount: number
   notes: string
+  /** The amount is what the bank really received this month, not what was typed. */
+  fromBank: boolean
 }
 
 export interface BudgetSummary {
@@ -497,4 +499,37 @@ export interface MailView {
   mail: Mail
   /** The address Google has to send you back to. */
   callbackUrl: string
+}
+
+// ---------------------------------------------------------------- notices
+
+export interface Notice {
+  key: string
+  /** 1 needs you now, 2 worth knowing, 3 for reference. */
+  priority: 1 | 2 | 3
+  tone: 'good' | 'warn' | 'info'
+  title: string
+  body: string
+  on: string | null
+  new: boolean
+  /** A page in the app, such as "money/activity". */
+  go: string | null
+  source: string | null
+  stocks: { ticker: string; name: string; held: boolean; price: number | null; changePct: number | null }[] | null
+  links: { title: string; url: string; source: string }[] | null
+}
+
+export interface Notices {
+  unread: number
+  groups: { key: string; label: string; hint: string | null; items: Notice[] }[]
+}
+
+export interface Dividends {
+  thisMonth: number
+  thisYear: number
+  allTime: number
+  months: { month: string; amount: number }[]
+  years: { year: number; amount: number; count: number }[]
+  payers: { name: string; ticker: string | null; amount: number; count: number }[]
+  payments: { on: string; name: string; ticker: string | null; amount: number }[]
 }

@@ -1,0 +1,498 @@
+/* ==========================================================================
+   Notices: the bell, its pane, and the Today strip on the overview. Dividends too, since they are mostly good news.
+   ========================================================================== */
+
+/* ---------------------------------------------------------------- the bell */
+
+.bell {
+  position: relative;
+}
+.bell-ring {
+  transform-origin: 50% 12%; /* it hangs from its top */
+  animation: ring 900ms ease-out;
+}
+@keyframes ring {
+  0%,
+  100% {
+    rotate: 0deg;
+  }
+  15% {
+    rotate: 16deg;
+  }
+  35% {
+    rotate: -12deg;
+  }
+  55% {
+    rotate: 7deg;
+  }
+  75% {
+    rotate: -3deg;
+  }
+}
+.bell-count {
+  position: absolute;
+  top: 1px;
+  right: 0;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: light-dark(#c8253a, #d8344a);
+  box-shadow: 0 0 0 2px var(--bg);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 17px;
+  text-align: center;
+  animation: badge-in 520ms var(--spring-pop);
+}
+@keyframes badge-in {
+  from {
+    scale: 0;
+  }
+}
+
+/* ---------------------------------------------------------------- the pane */
+
+@media (min-width: 721px) {
+  /* Hangs from the bell, and leaves the page readable: this is a look, not a task. */
+  .dialog--pane {
+    width: 440px;
+    max-height: calc(100dvh - var(--bar-h) - 32px);
+    margin: calc(var(--bar-h) + 6px) max(var(--edge), (100vw - var(--content-max)) / 2) auto auto;
+    background: color-mix(in oklab, var(--raised) 84%, transparent);
+    -webkit-backdrop-filter: blur(36px) saturate(180%);
+    backdrop-filter: blur(36px) saturate(180%);
+    transform-origin: calc(100% - 130px) 0;
+    transform: translateY(-8px) scale(0.9);
+  }
+  .dialog--pane[open] {
+    transform: none;
+    transition: opacity 160ms ease-out, transform 520ms var(--spring), overlay 520ms allow-discrete, display 520ms allow-discrete;
+  }
+  .dialog--pane::backdrop {
+    background: light-dark(rgb(20 24 26 / 0.1), rgb(0 0 0 / 0.35));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  @starting-style {
+    .dialog--pane[open] {
+      transform: translateY(-8px) scale(0.9);
+    }
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .dialog--pane {
+    background: var(--raised);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+.dialog--pane .dialog-body {
+  padding-inline: 12px;
+  overflow-x: clip;
+}
+.notice-groups {
+  display: grid;
+  gap: 22px;
+}
+.notice-group {
+  padding-inline: 12px;
+  font-size: var(--t-md);
+  font-weight: 660;
+  letter-spacing: -0.01em;
+}
+.notice-hint {
+  padding-inline: 12px;
+  color: var(--text-3);
+  font-size: var(--t-sm);
+}
+.notices {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+.notice-slot {
+  position: relative;
+  overflow: clip;
+  border-radius: var(--r-inner);
+}
+.notice-behind {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 20px;
+  background: var(--fill-1);
+  color: var(--text-2);
+  font-size: var(--t-sm);
+  font-weight: 620;
+}
+.notice-slot:has([data-swiping]) .notice-behind {
+  display: flex;
+}
+.notice {
+  --tone: var(--text-2);
+  --tone-soft: var(--fill-1);
+  position: relative;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 12px;
+  border-radius: var(--r-inner);
+  touch-action: pan-y; /* sideways is ours, up and down is the list's */
+  transition: background-color 220ms ease-out;
+}
+.notice[data-swiping] {
+  background: var(--raised);
+  box-shadow: 0 0 0 1px var(--hairline);
+}
+.notice--good {
+  --tone: var(--gain);
+  --tone-soft: var(--gain-soft);
+}
+.notice--warn {
+  --tone: var(--warn);
+  --tone-soft: var(--warn-soft);
+}
+.notice--info {
+  --tone: var(--accent);
+  --tone-soft: var(--accent-soft);
+}
+.notice-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: var(--tone-soft);
+  color: var(--tone);
+}
+.notice-text {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.notice-text > p {
+  color: var(--text-2);
+}
+.notice-open {
+  color: var(--text);
+  font-size: var(--t-md);
+  font-weight: 620;
+  line-height: 1.35;
+  text-align: left;
+  text-wrap: pretty;
+}
+/* The whole notice is the button; links and the close button sit above it. */
+.notice-open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.notice:has(.notice-open:active) {
+  background: var(--fill-1);
+  transition-duration: 0ms;
+}
+.notice-open:focus-visible {
+  outline: none;
+}
+.notice:has(.notice-open:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.notice-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: 1px;
+}
+.notice-text > .notice-source,
+.notice-when {
+  color: var(--text-3);
+  font-size: var(--t-xs);
+}
+.notice-stocks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 5px;
+}
+.notice-links {
+  position: relative;
+  display: grid;
+  margin-top: 4px;
+}
+.notice-links a {
+  display: block;
+  padding: 6px 0;
+  color: var(--text-2);
+  font-size: var(--t-sm);
+}
+.notice-links a:active {
+  opacity: 0.55;
+}
+.notice-x {
+  position: relative;
+  margin: -4px -4px 0 0;
+  color: var(--text-3);
+}
+@media (hover: hover) and (pointer: fine) {
+  .notice:hover {
+    background: var(--fill-1);
+  }
+  .notice-links a:hover {
+    color: var(--text);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .notice-x {
+    opacity: 0;
+    transition: opacity var(--t-fast), background-color var(--t-fast);
+  }
+  .notice:hover .notice-x,
+  .notice-x:focus-visible {
+    opacity: 1;
+  }
+}
+.notice-away {
+  flex: 1;
+}
+.notice-wait {
+  display: grid;
+  gap: 10px;
+  padding-inline: 12px;
+}
+.notice-wait .ghost {
+  display: block;
+  width: 100%;
+  height: 64px;
+  border-radius: var(--r-inner);
+  background: var(--fill-1);
+}
+.notice-clear {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 36px 24px 44px;
+  text-align: center;
+}
+.notice-clear > strong {
+  font-size: var(--t-lg);
+}
+.notice-clear > p {
+  max-width: 30ch;
+}
+.notice-clear-mark {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  background: var(--gain-soft);
+  color: var(--gain);
+  animation: badge-in 620ms var(--spring-pop);
+}
+
+/* ---------------------------------------------------------------- today */
+
+.today {
+  display: grid;
+  gap: 18px;
+}
+.today-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+.today-head .link-btn {
+  flex: none;
+}
+.today-hello {
+  font-size: clamp(26px, 3.4vw, 36px);
+  font-weight: 680;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.today-line {
+  margin-top: 5px;
+  color: var(--text-2);
+}
+.today-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.today-card {
+  --tone: var(--text-2);
+  --tone-soft: var(--fill-1);
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  height: 100%;
+  padding: 16px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  text-align: left;
+  transition: border-color var(--t-fast), transform 420ms var(--spring);
+}
+.today-card.notice--good {
+  --tone: var(--gain);
+  --tone-soft: var(--gain-soft);
+}
+.today-card.notice--warn {
+  --tone: var(--warn);
+  --tone-soft: var(--warn-soft);
+}
+.today-card.notice--info {
+  --tone: var(--accent);
+  --tone-soft: var(--accent-soft);
+}
+.today-card:active {
+  transform: scale(0.97);
+  transition-duration: 80ms;
+}
+@media (hover: hover) and (pointer: fine) {
+  .today-card:hover {
+    border-color: var(--hairline-strong);
+  }
+}
+.today-text {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  min-width: 0;
+}
+.today-title {
+  font-weight: 620;
+  line-height: 1.3;
+  text-wrap: pretty;
+}
+.today-body {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: var(--t-sm);
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+@media (max-width: 720px) {
+  /* The greeting and the way to all of them share a line; what it says gets the full width. */
+  .today-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 5px 12px;
+  }
+  .today-head > div {
+    display: contents;
+  }
+  .today-hello {
+    font-size: clamp(23px, 7vw, 28px);
+  }
+  .today-line {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+  /* Cards you flick through, with the next one showing. */
+  .today-cards {
+    grid-template-columns: none;
+    grid-auto-columns: min(82%, 320px);
+    margin-inline: calc(var(--edge) * -1);
+    padding-inline: var(--edge);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: var(--edge);
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .today-cards::-webkit-scrollbar {
+    display: none;
+  }
+  .today-cards > li {
+    scroll-snap-align: start;
+  }
+  .today-cards > li:only-child {
+    width: calc(100vw - var(--edge) * 2);
+  }
+}
+
+/* ---------------------------------------------------------------- dividends */
+
+.div-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 24px 40px;
+}
+.div-big {
+  display: block;
+  font-size: var(--t-2xl);
+  font-weight: 660;
+  letter-spacing: -0.03em;
+}
+.div-bars {
+  display: flex;
+  height: 148px;
+  margin-top: 16px;
+}
+.div-bar {
+  flex: 1;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 8px;
+  min-width: 0;
+  padding-inline: 3px;
+}
+.div-fill {
+  align-self: end;
+  height: max(3px, calc(var(--h) * 100%));
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--gain) 45%, transparent);
+  transform-origin: bottom;
+  transition: background-color var(--t-fast), transform 700ms calc(var(--i) * 22ms) var(--spring);
+}
+.div-bars:not([data-seen]) .div-fill {
+  transform: scaleY(0);
+}
+.div-bar.is-none .div-fill {
+  background: var(--fill-2);
+}
+.div-bar.is-on .div-fill,
+.div-bars:not(:has(.is-on)) .is-now .div-fill {
+  background: var(--gain);
+}
+.div-label {
+  color: var(--text-3);
+  font-size: var(--t-xs);
+  text-align: center;
+}
+.div-bar.is-on .div-label {
+  color: var(--text);
+}
+.div-note {
+  margin-top: 12px;
+}
+@media (max-width: 720px) {
+  .div-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dialog--pane .dialog-body {
+    padding-inline: 8px;
+  }
+}

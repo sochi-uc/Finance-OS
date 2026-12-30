@@ -17,6 +17,7 @@ import { NewsList } from '../ui/News'
 import { owedTotal, stillOwed, useRepayments } from './money/useRepayments'
 import Wallet from './money/Wallet'
 import { MIN_HISTORY } from './Research'
+import Today from './Today'
 
 const SLICE_COLORS: Record<string, string> = {
   ngx: 'var(--cat-1)',
@@ -25,7 +26,7 @@ const SLICE_COLORS: Record<string, string> = {
   'usd-cash': 'var(--cat-3)',
 }
 
-export default function Overview({ go }: { go: Go }) {
+export default function Overview({ go, name }: { go: Go; name: string }) {
   const { data, market, open } = useApp()
   const accounts = useAccounts()
   const owed = useRepayments()
@@ -41,6 +42,8 @@ export default function Overview({ go }: { go: Go }) {
 
   return (
     <div className="page">
+      <Today name={name} go={go} />
+
       <Lead data={data} />
 
       <Wallet accounts={accounts} onActivity={(id) => go('money', 'activity', id)} />

@@ -15,7 +15,7 @@
   overflow-x: clip; /* a section sliding in from the side must not widen the page */
 }
 .page > :not(dialog) {
-  animation: arrive 380ms var(--ease-out) backwards;
+  animation: arrive 620ms var(--spring) backwards;
 }
 .page > :nth-child(2) {
   animation-delay: 40ms;
@@ -49,7 +49,7 @@
 /* ---------------------------------------------------------------- the wallet deals its cards */
 
 .stack:not(.stack--wait) .stack-item {
-  animation: deal-in 460ms calc(min(var(--i), 7) * 45ms) var(--ease-out) backwards;
+  animation: deal-in 720ms calc(min(var(--i), 7) * 45ms) var(--spring) backwards;
 }
 /* `translate`, because `transform` already holds the card's place in the stack */
 @keyframes deal-in {
@@ -192,7 +192,7 @@ li:nth-child(even) > .ghost {
   z-index: -1;
   inset: 0;
   pointer-events: none;
-  transition: clip-path 320ms var(--ease-slide), opacity var(--t-fast);
+  transition: clip-path 460ms var(--spring), opacity var(--t-fast);
 }
 .lens.is-off {
   opacity: 0;
@@ -245,6 +245,13 @@ button.research {
 }
 :is(button.figure, button.research):active {
   transform: scale(0.985);
+}
+.btn {
+  transition: background-color var(--t-fast), border-color var(--t-fast), transform 420ms var(--spring);
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+  transition-duration: 80ms;
 }
 .link-btn svg,
 .mail-line > svg:last-child,
@@ -304,7 +311,8 @@ button.research {
     transition: transform 240ms var(--ease-slide), overlay 240ms allow-discrete, display 240ms allow-discrete;
   }
   .dialog[open] {
-    transition-duration: 420ms;
+    transition-duration: 560ms;
+    transition-timing-function: var(--spring);
   }
   .dialog::backdrop {
     transition-duration: 240ms;

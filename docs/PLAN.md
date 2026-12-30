@@ -18,8 +18,12 @@
 - Built for the iPhone: swipeable sheets, pull to refresh, tabs that remember their place, clear loading, failed and offline states.
 - One Add menu, a page for each position, search by everyday words, and one name for each thing.
 
+## v2.3: It tells you ✅
+- Notifications grouped by what matters first, a Today strip on Overview, and a dividends record the budget follows.
+- Account numbers beside the cards, and payments you can drag to "to be paid back".
+
 ## Next
-- **Dividends:** corporate-action calendar and automatic dividend ledger entries.
+- **Dividends:** a calendar of announced payments.
 - **Passkeys:** WebAuthn sign-in (Identity tables already in place).
 - **Encrypted off-site backups** of `App_Data`.
 - **Rebalancing simulator:** target weights vs actual, with suggested trades.

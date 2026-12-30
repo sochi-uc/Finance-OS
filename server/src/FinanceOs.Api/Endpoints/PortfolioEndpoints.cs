@@ -109,6 +109,7 @@ internal static class PortfolioEndpoints
             {
                 ChangeHub.BankingSignal => new SseItem<string>("", "banking"),
                 ChangeHub.MarketSignal => new SseItem<string>("", "market"),
+                ChangeHub.NoticesSignal => new SseItem<string>("", "notices"),
                 < 0 => new SseItem<string>("", "ping"),
                 _ => new SseItem<string>(version.ToString(System.Globalization.CultureInfo.InvariantCulture), "change"),
             };

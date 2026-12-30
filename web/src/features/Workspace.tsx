@@ -3,6 +3,7 @@ import type { User } from '../api/types'
 import { ActionsProvider, type AppActions, type DialogSpec } from '../state/actions'
 import { JOURNAL_SECTIONS, MARKET_SECTIONS, MONEY_SECTIONS, SETTINGS_SECTIONS, useHotkeys, useView, type Theme, type View } from '../state/prefs'
 import { useMarket } from '../state/useMarket'
+import { useNotices } from '../state/useNotices'
 import { BANKING_EVENT, usePortfolio, type LiveStatus } from '../state/usePortfolio'
 import Icon, { BrandMark } from '../ui/Icon'
 import { Linger, useLens } from '../ui/motion'
@@ -39,6 +40,7 @@ export default function Workspace({ user, onUser, theme, onTheme, privacy, onPri
   const onError = useCallback((m: string) => push(m, 'error'), [push])
   const { data, error, live, reload, run } = usePortfolio(onError)
   const market = useMarket(data?.version)
+  const notices = useNotices(data?.version, push)
   const [view, go, section, marketSection, settingsSection, account, journalSection] = useView()
   const [dialog, setDialog] = useState<DialogSpec | null>(null)
   const side = useSide(view, view === 'money' ? MONEY_SECTIONS.indexOf(section) : view === 'research' ? MARKET_SECTIONS.indexOf(marketSection) : view === 'journal' ? JOURNAL_SECTIONS.indexOf(journalSection) : view === 'settings' ? SETTINGS_SECTIONS.indexOf(settingsSection) : 0)
@@ -47,12 +49,13 @@ export default function Workspace({ user, onUser, theme, onTheme, privacy, onPri
   const tabbar = useLens<HTMLElement>(`${view} ${!!data}`)
   const [palette, setPalette] = useState(false)
 
-  const actions = useMemo<AppActions | null>(() => (data ? { data, market, run, toast: push, open: setDialog } : null), [data, market, run, push])
+  const actions = useMemo<AppActions | null>(() => (data ? { data, market, notices, run, toast: push, open: setDialog } : null), [data, market, notices, run, push])
 
   useHotkeys({
     'mod+k': () => setPalette((p) => !p),
     h: onPrivacy,
     b: () => data && setDialog({ kind: 'trade', side: 'buy' }),
+    n: () => data && setDialog({ kind: 'notices' }),
     ...Object.fromEntries(NAV.map((n) => [n.key, () => go(n.view)])),
   })
 
@@ -92,6 +95,7 @@ export default function Workspace({ user, onUser, theme, onTheme, privacy, onPri
   }
 
   const current = NAV.find((n) => n.view === view)
+  const unread = notices?.unread ?? 0
 
   return (
     <ActionsProvider value={actions}>
@@ -128,6 +132,22 @@ export default function Workspace({ user, onUser, theme, onTheme, privacy, onPri
               <button type="button" className="icon-btn" onClick={() => setPalette(true)} aria-label="Search or act (⌘K)" title="Search or act (⌘K)">
                 <Icon name="search" size={19} />
               </button>
+              <button
+                type="button"
+                className="icon-btn bell"
+                onClick={() => setDialog({ kind: 'notices' })}
+                aria-haspopup="dialog"
+                aria-label={unread ? `Notifications, ${unread} new (N)` : 'Notifications (N)'}
+                title="Notifications (N)"
+              >
+                {/* A higher count is a new bell, and a new bell rings once. */}
+                <Icon key={unread} name="bell" size={20} className={unread ? 'bell-ring' : undefined} />
+                {unread > 0 && (
+                  <span key={`n${unread}`} className="bell-count num" aria-hidden="true">
+                    {unread > 9 ? '9+' : unread}
+                  </span>
+                )}
+              </button>
               <button type="button" className="icon-btn" onClick={onPrivacy} aria-pressed={privacy} aria-label="Hide amounts (H)" title={privacy ? 'Show amounts (H)' : 'Hide amounts (H)'}>
                 <Icon key={String(privacy)} name={privacy ? 'eyeOff' : 'eye'} size={19} className="pop" />
               </button>
@@ -145,7 +165,7 @@ export default function Workspace({ user, onUser, theme, onTheme, privacy, onPri
         <PullToRefresh onRefresh={refresh} />
 
         <main id="main" className="content" tabIndex={-1} style={{ '--side': side } as CSSProperties}>
-          {view === 'overview' && <Overview go={go} />}
+          {view === 'overview' && <Overview go={go} name={user.displayName} />}
           {view === 'investments' && <Investments />}
           {view === 'money' && <MoneyView section={section} account={account} go={go} />}
           {view === 'research' && <Markets section={marketSection} />}

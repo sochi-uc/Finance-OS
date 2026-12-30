@@ -59,7 +59,8 @@ public sealed record HoldingDto(
 
 public sealed record AllocationDto(string Key, string Label, decimal ValueNgn, decimal Pct);
 
-public sealed record BudgetLineDto(Guid Id, string Category, string Item, decimal Amount, string Notes);
+/// <param name="FromBank">The amount is what the bank really received this month, not what was typed.</param>
+public sealed record BudgetLineDto(Guid Id, string Category, string Item, decimal Amount, string Notes, bool FromBank);
 
 public sealed record BudgetSummaryDto(
     decimal Income, decimal Fixed, decimal Variable, decimal Savings, decimal Invest, decimal Unallocated, decimal SavingsRatePct);

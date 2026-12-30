@@ -5,6 +5,7 @@ import type {
   BudgetCategory,
   Cashflow,
   Dashboard,
+  Dividends,
   ImportResult,
   Listed,
   MailBankKey,
@@ -12,6 +13,7 @@ import type {
   Market,
   MarketData,
   NewsFeed,
+  Notices,
   ProblemDetails,
   Reconcile,
   Repayment,
@@ -167,6 +169,11 @@ export const api = {
   reclassify: () => post<{ checked: number; changed: number }>('/transactions/reclassify'),
   cashflow: (f: { account?: string; from?: string; to?: string }, signal?: AbortSignal) => request<Cashflow>(`/cashflow${query(f)}`, { signal }),
   reconcile: (signal?: AbortSignal) => request<Reconcile>('/reconcile', { signal }),
+
+  notices: (signal?: AbortSignal) => request<Notices>('/notices', { signal }),
+  seenNotices: (keys: string[]) => post<void>('/notices/seen', { keys }),
+  dismissNotices: (keys: string[]) => post<void>('/notices/dismiss', { keys }),
+  dividends: (signal?: AbortSignal) => request<Dividends>('/dividends', { signal }),
 
   // Market: read-only views of what the server fetched by itself, plus a nudge to check now.
   market: (signal?: AbortSignal) => request<MarketData>('/market', { signal }),

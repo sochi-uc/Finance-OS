@@ -5,6 +5,8 @@ import { MARKET_EVENT } from './useMarket'
 
 /** Window event fired when bank data changes anywhere; one SSE connection serves every view. */
 export const BANKING_EVENT = 'fos:banking'
+/** Window event fired when notices were seen or put away, here or on another device. */
+export const NOTICES_EVENT = 'fos:notices'
 
 const FIRST_RETRY = 3_000
 
@@ -80,7 +82,12 @@ export function usePortfolio(onError: (message: string) => void) {
         if (Number.isFinite(v) && v !== version.current) void reload()
       })
       // Statements imported or re-categorised (here, in another tab, or by an agent): the Money view listens.
-      s.addEventListener('banking', () => window.dispatchEvent(new Event(BANKING_EVENT)))
+      // The plan follows them too: a dividend that arrives is this month's dividend income.
+      s.addEventListener('banking', () => {
+        window.dispatchEvent(new Event(BANKING_EVENT))
+        void reload()
+      })
+      s.addEventListener('notices', () => window.dispatchEvent(new Event(NOTICES_EVENT)))
       // The server refreshed prices or headlines by itself.
       s.addEventListener('market', () => window.dispatchEvent(new Event(MARKET_EVENT)))
       s.onerror = () => {

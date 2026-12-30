@@ -44,6 +44,8 @@ API-key requests need no CSRF header and no cookie.
 | Re-sort everything | `POST /api/transactions/reclassify` |
 | Cash flow analysis | `GET /api/cashflow?account=&from=&to=` (months, categories, recurring, fees, insights) |
 | Reconcile report | `GET /api/reconcile` |
+| Notices | `GET /api/notices` · `POST /api/notices/seen` or `/dismiss` `{"keys":["..."]}` |
+| Dividends received | `GET /api/dividends` (this month, year, by month, year and company) |
 
 Prices refresh by themselves while `settings.autoPrices` is on, so `POST /api/prices` is only for names no exchange lists. Bank email, passwords and keys are managed in the browser only; a key gets **403** there.
 
@@ -58,4 +60,6 @@ Spending categories: `food`, `shopping`, `transport`, `airtime`, `bills`, `schoo
 - US trades always settle against the USD wallet, with the fee (`settings.usdFeeRate`) charged on both buys and sells.
 - NGX trades settle against Naira cash when `settleFromCash` is true (the default).
 - Net worth = Naira cash + USD wallet × FX + holdings value (USD holdings × FX) − liabilities.
+- Naira cash follows the account balances while that is on (Settings > Email); a typed figure is replaced at the next check.
+- A budget line with `fromBank: true` shows the dividends really received this month.
 - Average USD cost = total Naira spent ÷ total dollars funded.

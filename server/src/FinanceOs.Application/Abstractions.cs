@@ -49,6 +49,9 @@ public interface IChangeNotifier
     /// <summary>Accounts or transactions changed; open sessions refetch the Card view.</summary>
     void PublishBanking(string ownerId);
 
+    /// <summary>Notices were seen or put away on another device.</summary>
+    void PublishNotices(string ownerId);
+
     /// <summary>Prices or headlines were refreshed; the same news for everyone.</summary>
     void PublishMarket();
 }

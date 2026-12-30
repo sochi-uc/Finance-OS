@@ -2,6 +2,7 @@ using FinanceOs.Application;
 using FinanceOs.Application.Banking;
 using FinanceOs.Application.Mail;
 using FinanceOs.Application.Markets;
+using FinanceOs.Application.Notices;
 using FinanceOs.Infrastructure.ApiKeys;
 using FinanceOs.Infrastructure.Identity;
 using FinanceOs.Infrastructure.Mail;
@@ -27,6 +28,7 @@ public static class DependencyInjection
         services.AddDbContext<FinanceDbContext>(o => o.UseSqlite(connection));
         services.AddScoped<IPortfolioStore, PortfolioStore>();
         services.AddScoped<IBankingStore, BankingStore>();
+        services.AddScoped<INoticeStore, NoticeStore>();
         services.AddSingleton<IStatementReader, PdfStatementReader>();
         services.AddSingleton<IStatementReader, CsvStatementReader>();
         services.AddScoped<ApiKeyService>();

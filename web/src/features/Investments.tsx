@@ -9,6 +9,7 @@ import { Meter, Sparkline } from '../ui/charts'
 import { Fresh, RefreshButton } from '../ui/Fresh'
 import Icon from '../ui/Icon'
 import { useGlide } from '../ui/motion'
+import Dividends from './Dividends'
 import { MIN_HISTORY } from './Research'
 
 type Filter = 'all' | 'NGX' | 'US'
@@ -209,6 +210,8 @@ export default function Investments() {
           </div>
         </Card>
       )}
+
+      <Dividends />
 
       {data.holdings.length > 0 && (
         <div className="card price-status">

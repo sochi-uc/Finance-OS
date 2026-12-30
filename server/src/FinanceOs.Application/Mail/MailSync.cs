@@ -57,7 +57,8 @@ public sealed class MailSync(
             return true; // the owner saved something at the same moment: theirs wins, the next pass carries on from the last batch
         }
 
-        if (changed && link.FollowCash) await FollowCashAsync(ownerId, pid, ct);
+        // Every pass, not only when an email moved something: a balance also changes when a statement or an edit does.
+        if (link.FollowCash) await FollowCashAsync(ownerId, pid, ct);
         if (changed) notifier.PublishBanking(ownerId);
         return true;
     }

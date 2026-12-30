@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { api } from '../api/client'
 import type { BudgetCategory, BudgetLine, Holding, Market, Side, WatchItem } from '../api/types'
 import { money, ngn, parseAmount, price, qty, typed, usd } from '../lib/format'
+import { isHidden } from '../lib/privacy'
 import { useApp, useSubmit, type DialogSpec } from '../state/actions'
 import type { Go } from '../state/prefs'
 import { BANKING_EVENT } from '../state/usePortfolio'
@@ -14,6 +15,7 @@ import { AmountInput, TickerInput, type Pick } from '../ui/inputs'
 import Select from '../ui/Select'
 import AddMenu from './AddMenu'
 import { PositionFacts } from './Investments'
+import NoticesPane from './Notices'
 import { MIN_HISTORY, levelsAreOld } from './Research'
 import { AccountDialog, ImportDialog } from './money/dialogs'
 
@@ -28,6 +30,8 @@ export function DialogHost({ spec, go, onClose }: { spec: DialogSpec; go: Go; on
   switch (spec.kind) {
     case 'add':
       return <AddMenu {...p} go={go} />
+    case 'notices':
+      return <NoticesPane {...p} go={go} />
     case 'import':
       return <ImportDialog {...p} accounts={spec.accounts} onDone={banked} />
     case 'account':
@@ -641,9 +645,15 @@ function BudgetDialog({ onClose, line, category }: P & { line?: BudgetLine; cate
         <Field label="Item" error={errors.item}>
           <input ref={first} className="input" value={item} onChange={(e) => setItem(e.target.value)} maxLength={80} placeholder="Rent" />
         </Field>
-        <Field label="Naira a month" error={errors.amount}>
-          <AmountInput sign="₦" value={amount} onChange={setAmount} placeholder="0" />
-        </Field>
+        {line?.fromBank ? (
+          <Field label="Naira this month" hint="This follows the dividends your bank receives.">
+            <input className="input" value={isHidden() ? '' : typed(line.amount)} readOnly />
+          </Field>
+        ) : (
+          <Field label="Naira a month" error={errors.amount}>
+            <AmountInput sign="₦" value={amount} onChange={setAmount} placeholder="0" />
+          </Field>
+        )}
       </div>
       <Field label="Notes" error={errors.notes}>
         <input className="input" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={200} />

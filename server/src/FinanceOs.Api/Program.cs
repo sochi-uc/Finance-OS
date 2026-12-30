@@ -230,6 +230,7 @@ app.MapPortfolioEndpoints();
 app.MapBankingEndpoints();
 app.MapMarketEndpoints();
 app.MapMailEndpoints();
+app.MapNoticeEndpoints();
 app.MapFallback("/api/{**path}", () => Results.NotFound()).AllowAnonymous();
 app.MapFallbackToFile("index.html", spaFiles).AllowAnonymous();
 

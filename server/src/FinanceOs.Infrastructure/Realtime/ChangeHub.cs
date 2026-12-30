@@ -34,6 +34,11 @@ public sealed class ChangeHub : IChangeNotifier
         foreach (var owner in _subs.Keys) Publish(owner, MarketSignal);
     }
 
+    /// <summary>Signal value for "notices seen or put away".</summary>
+    public const int NoticesSignal = -4;
+
+    public void PublishNotices(string ownerId) => Publish(ownerId, NoticesSignal);
+
     public bool CanSubscribe(string ownerId) =>
         !_subs.TryGetValue(ownerId, out var streams) || streams.Count < MaxStreamsPerOwner;
 

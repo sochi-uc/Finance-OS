@@ -10,12 +10,20 @@ namespace FinanceOs.Application;
 /// append ledger / FX / activity records → refresh this month's net-worth snapshot → commit atomically →
 /// notify open sessions → return the fresh dashboard. Rule violations become 400s, lost races 409s.
 /// </summary>
-public sealed class PortfolioService(IPortfolioStore store, IChangeNotifier notifier, TimeProvider clock, Markets.MarketBoard board)
+public sealed class PortfolioService(
+    IPortfolioStore store, Banking.IBankingStore banking, IChangeNotifier notifier, TimeProvider clock, Markets.MarketBoard board)
 {
     public async Task<DashboardDto> GetDashboardAsync(string ownerId, CancellationToken ct)
     {
         var p = await LoadOrCreateAsync(ownerId, ct);
-        return WireFormat.ToDashboard(p, await store.GetHistoryAsync(p.Id, ct));
+        return await ViewAsync(p, ct);
+    }
+
+    private async Task<DashboardDto> ViewAsync(Portfolio p, CancellationToken ct)
+    {
+        var dividends = await banking.GetDividendsAsync(p.Id, ct);
+        return WireFormat.ToDashboard(p, await store.GetHistoryAsync(p.Id, ct), !dividends.Any(Banking.DividendBook.IsDividend) ? null
+            : Banking.DividendBook.InMonth(dividends, DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime)));
     }
 
     /// <summary>Creates the portfolio at sign-up so the first real request never races to create it.</summary>
@@ -241,7 +249,7 @@ public sealed class PortfolioService(IPortfolioStore store, IChangeNotifier noti
         }
 
         notifier.Publish(actor.OwnerId, p.Version);
-        return Result<DashboardDto>.Ok(WireFormat.ToDashboard(p, await store.GetHistoryAsync(p.Id, ct)));
+        return Result<DashboardDto>.Ok(await ViewAsync(p, ct));
     }
 
     private async Task RefreshSnapshotAsync(Portfolio p, DateTimeOffset now, CancellationToken ct)

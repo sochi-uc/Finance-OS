@@ -122,7 +122,7 @@ export default function Budget() {
                         <li key={l.id} className="row row--static">
                           <span className="row-main">
                             <span className="row-title">{l.item}</span>
-                            {l.notes && <span className="row-sub">{l.notes}</span>}
+                            {(l.fromBank || l.notes) && <span className="row-sub">{l.fromBank ? 'Received this month, from your bank' : l.notes}</span>}
                           </span>
                           <Money className="row-end strong">{ngn(l.amount)}</Money>
                           <span className="row-actions row-actions--hover">

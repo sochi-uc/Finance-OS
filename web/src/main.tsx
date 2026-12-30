@@ -9,6 +9,7 @@ import './styles/wallet.css'
 import './styles/pages.css'
 import './styles/forms-settings.css'
 import './styles/motion.css'
+import './styles/notices.css'
 import './styles/touch.css'
 import App from './App'
 

@@ -533,6 +533,34 @@ namespace FinanceOs.Infrastructure.Persistence.Migrations
                     b.ToTable("NetWorthSnapshots", (string)null);
                 });
 
+            modelBuilder.Entity("FinanceOs.Domain.Portfolios.NoticeMark", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Dismissed")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("On")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("PortfolioId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PortfolioId", "Key")
+                        .IsUnique();
+
+                    b.ToTable("NoticeMarks", (string)null);
+                });
+
             modelBuilder.Entity("FinanceOs.Domain.Portfolios.Portfolio", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1009,6 +1037,15 @@ namespace FinanceOs.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("FinanceOs.Domain.Portfolios.NetWorthSnapshot", b =>
+                {
+                    b.HasOne("FinanceOs.Domain.Portfolios.Portfolio", null)
+                        .WithMany()
+                        .HasForeignKey("PortfolioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("FinanceOs.Domain.Portfolios.NoticeMark", b =>
                 {
                     b.HasOne("FinanceOs.Domain.Portfolios.Portfolio", null)
                         .WithMany()

@@ -25,6 +25,8 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options)
     public DbSet<StatementImport> StatementImports => Set<StatementImport>();
     public DbSet<CategoryRule> CategoryRules => Set<CategoryRule>();
 
+    public DbSet<NoticeMark> NoticeMarks => Set<NoticeMark>();
+
     public DbSet<MailLink> MailLinks => Set<MailLink>();
     public DbSet<MailMessage> MailMessages => Set<MailMessage>();
 
@@ -136,6 +138,15 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options)
             e.HasKey(x => new { x.PortfolioId, x.Month });
             e.Property(x => x.Month).HasMaxLength(7);
             e.Ignore(x => x.NetWorth);
+            e.HasOne<Portfolio>().WithMany().HasForeignKey(x => x.PortfolioId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<NoticeMark>(e =>
+        {
+            e.ToTable("NoticeMarks");
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.PortfolioId, x.Key }).IsUnique();
+            e.Property(x => x.Key).IsRequired().HasMaxLength(NoticeMark.KeyMax);
             e.HasOne<Portfolio>().WithMany().HasForeignKey(x => x.PortfolioId).OnDelete(DeleteBehavior.Cascade);
         });
 

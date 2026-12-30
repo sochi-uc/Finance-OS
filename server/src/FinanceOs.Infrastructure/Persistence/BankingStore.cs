@@ -1,6 +1,7 @@
 using FinanceOs.Application.Banking;
 using FinanceOs.Application.Common;
 using FinanceOs.Domain.Banking;
+using FinanceOs.Domain.Portfolios;
 using Microsoft.EntityFrameworkCore;
 
 namespace FinanceOs.Infrastructure.Persistence;
@@ -85,6 +86,12 @@ internal sealed class BankingStore(FinanceDbContext db) : IBankingStore
         rows.Reverse();
         return rows;
     }
+
+    public async Task<IReadOnlyList<BankTransaction>> GetDividendsAsync(Guid portfolioId, CancellationToken ct) =>
+        await db.BankTransactions.AsNoTracking()
+            .Where(t => t.PortfolioId == portfolioId && t.IsCredit && t.Category == SpendCategory.Dividends
+                && db.Accounts.Any(a => a.Id == t.AccountId && a.Currency == Currency.NGN))
+            .OrderBy(t => t.PostedOn).ThenBy(t => t.Id).Take(5_000).ToListAsync(ct);
 
     public void Add(StatementImport import) => db.StatementImports.Add(import);
 

@@ -35,6 +35,9 @@ public interface IBankingStore
     Task<IReadOnlyList<BankTransaction>> GetFlowsAsync(Guid portfolioId, IReadOnlyCollection<Guid> accountIds, DateOnly? from, DateOnly? to,
         int cap, CancellationToken ct);
 
+    /// <summary>Read-only: every credit filed under dividends on the owner's naira accounts.</summary>
+    Task<IReadOnlyList<BankTransaction>> GetDividendsAsync(Guid portfolioId, CancellationToken ct);
+
     void Add(StatementImport import);
     Task<IReadOnlyList<StatementImport>> GetImportsAsync(Guid portfolioId, CancellationToken ct);
 

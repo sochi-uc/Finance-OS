@@ -15,9 +15,11 @@ ASP.NET Core 10 · React 19 + TypeScript · SQLite · server-sent live sync
 
 ## What it does
 
-- **Overview:** net worth over time, then your accounts as a stack of bank cards with each amount beside its card. Open one and it slides out with its balance, the month's in and out and its latest payments. Below: positions with the day's move, where your money sits and news about what you own.
+- **Overview:** a greeting with the few things that matter today, net worth over time, then your accounts as a stack of bank cards with each amount beside its card. Open one and it slides out with its balance, the month's in and out and its latest payments. Below: positions with the day's move, where your money sits and news about what you own.
 - **Investments:** NGX and US holdings with exact cost basis, P&L, weights, and buy/sell that settles against cash.
 - **Money:** the same card stack, plus Naira cash and a dollar wallet you can fund and convert at your rate, with FX history and average dollar cost tracked. Import bank statements (UBA PDF, password-protected or not, or any bank's CSV). Every line is checked against the bank's printed totals before it is saved, then sorted into categories you can correct and teach. You get monthly in and out, where the money goes, regular payments, bank charges, a balance line, plain-language insights and a reconcile view that matches Finance OS cash to your accounts.
+- **Notifications:** the bell (`N`) groups what needs you first: money due into your broker, subscriptions about to charge, spending above your usual, dividends that arrived and headlines worth reading about what you own. Swipe one away, or undo it.
+- **Dividends:** what your shares really paid, by month, year and company, read from your bank lines. The budget's dividend income follows it.
 - **Budget:** a monthly plan by category, savings rate and over-allocation warnings.
 - **Markets:** NGX and US prices, the All-Share index and the dollar rate refresh by themselves, with business news matched to the companies you follow. Watchlist cards add your support-to-resistance range, thesis and plan, and say so when your levels no longer fit the price.
 - **Bank email:** connect Gmail read-only and UBA, Access and OPay alerts and statements file themselves, locked PDFs included (save the account number and the password is worked out). Bamboo deposits credit the Bamboo card. Set it up under Settings > Email.
