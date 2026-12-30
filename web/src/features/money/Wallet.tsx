@@ -9,7 +9,7 @@ import { BANKING_EVENT } from '../../state/usePortfolio'
 import { CardArt, cardTint } from '../../ui/BankCard'
 import { Money } from '../../ui/Bits'
 import Icon from '../../ui/Icon'
-import { Linger } from '../../ui/motion'
+import { Linger, seen } from '../../ui/motion'
 import { AccountDialog, ImportDialog } from './dialogs'
 import { KIND, amount, fullDate, monthYear, shortDate, signedAmount } from './labels'
 
@@ -108,7 +108,7 @@ export default function Wallet({ accounts, onActivity }: { accounts: Account[] |
       ) : (
         <div className="wallet-body">
           {chosen ? (
-            <ul className="stack" style={{ '--n': list.length } as CSSProperties}>
+            <ul ref={seen} className="stack" style={{ '--n': list.length } as CSSProperties}>
               {list.map((a, i) => {
                 const on = i === front
                 return (

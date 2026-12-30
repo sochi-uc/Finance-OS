@@ -47,7 +47,7 @@
   position: relative;
   height: calc((var(--n) - 1) * var(--strip) + var(--card-h) + var(--room));
   /* Cards may throw a shadow sideways, but the ones below the edge stay in the pocket. */
-  clip-path: inset(-24px -24px 0 -24px);
+  clip-path: inset(-140px -90px 0 -90px); /* room for the cards to fan */
 }
 /* The lip of the pocket the cards sit in */
 .stack::after {

@@ -46,16 +46,51 @@
   }
 }
 
-/* ---------------------------------------------------------------- the wallet deals its cards */
+/* ---------------------------------------------------------------- the wallet fans its cards */
 
-.stack:not(.stack--wait) .stack-item {
-  animation: deal-in 720ms calc(min(var(--i), 7) * 45ms) var(--spring) backwards;
+/* Gathered in one place, spread like a hand of cards, then each drops to its own slot.
+   `translate` and `rotate`, because `transform` already holds the card's place in the stack. */
+.stack:not(.stack--wait):not([data-seen]) .stack-item {
+  opacity: 0;
 }
-/* `translate`, because `transform` already holds the card's place in the stack */
-@keyframes deal-in {
-  from {
+.stack[data-seen]:not(.stack--wait) .stack-item {
+  --place: calc(var(--i) * var(--strip) + var(--down) * (var(--card-h) - var(--strip) + var(--room)));
+  animation: fan-gather 1150ms calc(min(var(--i), 7) * 35ms) backwards;
+}
+.stack[data-seen]:not(.stack--wait) .stack-card {
+  transform-origin: 18% 135%; /* held near one corner, below the card */
+  animation: fan-spread 1150ms calc(min(var(--i), 7) * 35ms) backwards;
+}
+.stack[data-seen] .stack-line,
+.stack[data-seen] .stack-open > * {
+  animation: fade-in 320ms calc(620ms + min(var(--i), 7) * 45ms) ease-out backwards;
+}
+@keyframes fan-gather {
+  0% {
     opacity: 0;
-    translate: 0 56px;
+    translate: 0 calc(var(--card-h) * 0.55 - var(--place));
+    animation-timing-function: var(--spring);
+  }
+  42% {
+    opacity: 1;
+    translate: 12px calc(var(--card-h) * 0.16 - var(--place));
+    animation-timing-function: var(--spring);
+  }
+  100% {
+    translate: 0 0;
+  }
+}
+@keyframes fan-spread {
+  0% {
+    rotate: 0deg;
+    animation-timing-function: var(--spring);
+  }
+  42% {
+    rotate: calc((var(--i) - (var(--n) - 1) / 2) * min(9deg, 30deg / var(--n)));
+    animation-timing-function: var(--spring);
+  }
+  100% {
+    rotate: 0deg;
   }
 }
 .stack--wait .stack-card,
@@ -421,7 +456,8 @@ button.research {
 /* Paper has no scrolling into view. */
 @media print {
   .chart svg :is(.chart-line, .chart-area, .chart-dot, .flow-in, .flow-out),
-  .spark > * {
+  .spark > *,
+  .stack .stack-item {
     opacity: 1 !important;
   }
   .split {
