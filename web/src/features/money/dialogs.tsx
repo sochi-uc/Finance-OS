@@ -32,6 +32,8 @@ export function AccountDialog({ account, onClose, onDone }: { account?: Account;
   const [currency, setCurrency] = useState<Currency>(account?.currency ?? 'NGN')
   const [number, setNumber] = useState<string | null>(null) // null until it's touched, so the saved one stays
   const [chn, setChn] = useState<string | null>(null)
+  const [deposit, setDeposit] = useState<string | null>(null)
+  const [depositBank, setDepositBank] = useState<string | null>(null)
   const [balance, setBalance] = useState(account && account.transactions === 0 && account.balance ? typed(account.balance) : '')
   const { busy, errors, submit } = useSubmit()
   const first = useRef<HTMLInputElement>(null)
@@ -59,6 +61,8 @@ export function AccountDialog({ account, onClose, onDone }: { account?: Account;
             mask: account?.mask || undefined,
             ...(number === null ? {} : { number: number.trim() }),
             ...(chn === null || kind !== 'broker' ? {} : { chn: chn.trim() }),
+            ...(deposit === null || kind !== 'broker' ? {} : { depositNumber: deposit.trim() }),
+            ...(depositBank === null || kind !== 'broker' ? {} : { depositBank: depositBank.trim() }),
             ...(fromStatements || balance.trim() === '' ? {} : { balance: parseAmount(balance), balanceAsOf: new Date().toISOString().slice(0, 10) }),
           }
           const saved = await attempt(toast, () => (account ? api.updateAccount(account.id, body) : api.addAccount(body)))
@@ -97,6 +101,16 @@ export function AccountDialog({ account, onClose, onDone }: { account?: Account;
           <input className="input num" inputMode="numeric" autoComplete="off" value={number ?? ''} onChange={(e) => setNumber(e.target.value.replace(/[^\d -]/g, ''))} placeholder={saved} maxLength={26} />
         </Field>
       </div>
+ {kind === 'broker' && (
+        <div className="form-row">
+          <Field label="Pay-in account" hint="Where you send money to fund it." error={errors.depositNumber}>
+            <input className="input num" inputMode="numeric" autoComplete="off" value={deposit ?? ''} onChange={(e) => setDeposit(e.target.value.replace(/[^\d -]/g, ''))} placeholder={account?.hasNumber ? 'Leave empty to keep it' : '0123456789'} maxLength={26} />
+          </Field>
+          <Field label="Its bank" error={errors.depositBank}>
+            <input className="input" autoComplete="off" value={depositBank ?? ''} onChange={(e) => setDepositBank(e.target.value)} placeholder={account?.hasNumber ? 'Leave empty to keep it' : 'Paystack-Titan'} maxLength={60} />
+          </Field>
+        </div>
+      )}
       {kind === 'broker' && (
         <Field label="CHN" hint="Your clearing house number, if you want it at hand." error={errors.chn}>
           <input className="input num" autoCapitalize="characters" autoComplete="off" spellCheck={false} value={chn ?? ''} onChange={(e) => setChn(e.target.value)} placeholder={account?.hasNumber ? 'Leave empty to keep it' : 'C000000000AB'} maxLength={26} />

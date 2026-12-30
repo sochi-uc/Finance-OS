@@ -193,6 +193,8 @@ export default function Wallet({ accounts, onActivity }: { accounts: Account[] |
 interface Numbers {
   number: string
   chn: string
+  depositNumber: string
+  depositBank: string
 }
 
 /** The open card's numbers. Asked for as it opens, because a phone only lets a tap copy what is already there. */
@@ -221,7 +223,9 @@ function Numbers({ account, numbers, onAdd }: { account: Account; numbers: Numbe
     )
   }
   const lines = [
-    { label: broker ? 'CSCS' : 'Account number', value: numbers?.number ?? '' },
+    // Paying in comes first: it is the one you reach for.
+    ...(numbers?.depositNumber ? [{ label: numbers.depositBank ? `Pay in, ${numbers.depositBank}` : 'Pay in', value: numbers.depositNumber }] : []),
+    ...(!numbers || numbers.number ? [{ label: broker ? 'CSCS' : 'Account number', value: numbers?.number ?? '' }] : []),
     ...(numbers?.chn ? [{ label: 'CHN', value: numbers.chn }] : []),
   ]
   return (
@@ -230,13 +234,13 @@ function Numbers({ account, numbers, onAdd }: { account: Account; numbers: Numbe
         <div key={l.label}>
           <dt>{l.label}</dt>
           <dd>
-            <span className="num">{!numbers ? <span className="ghost" /> : isHidden() ? `•••• ${last4(account.mask)}` : l.value}</span>
+            <span className="num">{!numbers ? <span className="ghost" /> : isHidden() ? '••••' : l.value}</span>
             <button
               type="button"
               className="btn btn--sm"
               disabled={!l.value}
               aria-label={`Copy the ${account.name} ${l.label}`}
-              onClick={() => navigator.clipboard.writeText(l.value).then(() => toast(`${account.name} ${l.label === 'CHN' ? 'CHN' : 'number'} copied`, 'success'), () => toast('Couldn’t copy it', 'error'))}
+              onClick={() => navigator.clipboard.writeText(l.value).then(() => toast(`${account.name} ${l.label === 'CHN' ? 'CHN' : l.label.startsWith('Pay in') ? 'paying-in number' : 'number'} copied`, 'success'), () => toast('Couldn’t copy it', 'error'))}
             >
               <Icon name="copy" size={14} /> <span>Copy</span>
             </button>

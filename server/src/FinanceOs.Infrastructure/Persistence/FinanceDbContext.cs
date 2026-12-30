@@ -173,6 +173,8 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options)
             e.Property(x => x.Mask).IsRequired().HasMaxLength(Account.MaskDigits);
             e.Property(x => x.SealedNumber).IsRequired().HasMaxLength(Account.SealedMax);
             e.Property(x => x.SealedChn).IsRequired().HasMaxLength(Account.SealedMax);
+            e.Property(x => x.SealedDeposit).IsRequired().HasMaxLength(Account.SealedMax);
+            e.Property(x => x.DepositBank).IsRequired().HasMaxLength(Account.NameMax);
             e.Property(x => x.Version).IsConcurrencyToken();
             e.HasOne<Portfolio>().WithMany().HasForeignKey(x => x.PortfolioId).OnDelete(DeleteBehavior.Cascade);
         });

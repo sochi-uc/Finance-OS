@@ -5,10 +5,10 @@ namespace FinanceOs.Application.Banking;
 /// <param name="Number">The whole account number: null keeps the saved one, empty forgets it.</param>
 public sealed record AccountRequest(
     string? Name, string? Institution, string? Kind, string? Currency, string? Mask, decimal? Balance, DateOnly? BalanceAsOf,
-    string? Number = null, string? Chn = null);
+    string? Number = null, string? Chn = null, string? DepositNumber = null, string? DepositBank = null);
 
 /// <summary>The whole numbers, for the owner to read and copy. Only ever sent to a signed-in browser.</summary>
-public sealed record AccountNumberDto(string Number, string Chn);
+public sealed record AccountNumberDto(string Number, string Chn, string DepositNumber, string DepositBank);
 
 public sealed record CategoryRequest(string? Category, bool? Remember);
 

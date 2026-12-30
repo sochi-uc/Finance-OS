@@ -194,19 +194,21 @@ public sealed class BankingApiTests(AppFactory factory) : IClassFixture<AppFacto
     {
         const string number = "0123456789";
         var c = await factory.SignedInAsync();
-        var saved = await c.PostAsJsonAsync("/api/accounts", new { name = "Broker", institution = "Test", kind = "broker", currency = "NGN", number = "0123 456-789", chn = "c000 111222ab" });
+        var saved = await c.PostAsJsonAsync("/api/accounts", new { name = "Broker", institution = "Test", kind = "broker", currency = "NGN", number = "0123 456-789", chn = "c000 111222ab", depositNumber = "98765 43210", depositBank = "Test Bank" });
         Assert.DoesNotContain(number, await saved.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         var account = await Json(saved);
         var id = account.GetProperty("id").GetString();
         Assert.Equal(("6789", true), (account.GetProperty("mask").GetString(), account.GetProperty("hasNumber").GetBoolean()));
         var read = await Json(await c.GetAsync($"/api/accounts/{id}/number"));
         Assert.Equal((number, "C000111222AB"), (read.GetProperty("number").GetString(), read.GetProperty("chn").GetString()));
+        Assert.Equal(("9876543210", "Test Bank"), (read.GetProperty("depositNumber").GetString(), read.GetProperty("depositBank").GetString()));
 
         await using (var scope = factory.Services.CreateAsyncScope())
         {
             var row = scope.ServiceProvider.GetRequiredService<FinanceDbContext>().Accounts.Single(a => a.Id == Guid.Parse(id!));
             Assert.DoesNotContain(number, row.SealedNumber, StringComparison.Ordinal);
             Assert.DoesNotContain("111222", row.SealedChn, StringComparison.Ordinal);
+            Assert.DoesNotContain("9876543210", row.SealedDeposit, StringComparison.Ordinal);
         }
 
         var secret = (await Json(await c.PostAsJsonAsync("/api/keys", new { name = "bot", readOnly = false }))).GetProperty("secret").GetString();
@@ -219,7 +221,7 @@ public sealed class BankingApiTests(AppFactory factory) : IClassFixture<AppFacto
         var body = new { name = "Broker", institution = "Test", kind = "broker", currency = "NGN" };
         Assert.True((await Json(await c.PutAsJsonAsync($"/api/accounts/{id}", body))).GetProperty("hasNumber").GetBoolean()); // left out keeps it
         Assert.Equal(HttpStatusCode.BadRequest, (await c.PutAsJsonAsync($"/api/accounts/{id}", new { body.name, body.institution, body.kind, number = "12ab" })).StatusCode);
-        Assert.False((await Json(await c.PutAsJsonAsync($"/api/accounts/{id}", new { body.name, body.institution, body.kind, number = "" }))).GetProperty("hasNumber").GetBoolean());
+        Assert.False((await Json(await c.PutAsJsonAsync($"/api/accounts/{id}", new { body.name, body.institution, body.kind, number = "", depositNumber = "" }))).GetProperty("hasNumber").GetBoolean());
     }
 
     // ------------------------------------------------------------------ to be paid back

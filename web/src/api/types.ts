@@ -204,6 +204,9 @@ export interface AccountInput {
   /** Left out keeps the saved one; empty forgets it. */
   number?: string
   chn?: string
+  /** A broker's paying-in account and its bank. */
+  depositNumber?: string
+  depositBank?: string
 }
 
 export interface ImportResult {

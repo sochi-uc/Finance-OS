@@ -36,7 +36,7 @@ API-key requests need no CSRF header and no cookie.
 | Journal note | `POST /api/notes {"text":"…"}` |
 
 | Live market | `GET /api/market` · `GET /api/market/listed` (ticker, price, day's change) · `GET /api/news` · `POST /api/market/refresh` (once a minute) |
-| Bank accounts | `GET /api/accounts` · `POST /api/accounts {"name":"Main","institution":"UBA","kind":"bank","currency":"NGN","number":"0123456789"}` (`chn` too for a broker) · `PUT/DELETE /api/accounts/{id}`. A key can save a number but never read one back. |
+| Bank accounts | `GET /api/accounts` · `POST /api/accounts {"name":"Main","institution":"UBA","kind":"bank","currency":"NGN","number":"0123456789"}` (for a broker also `chn`, and `depositNumber` with `depositBank` for where to pay in) · `PUT/DELETE /api/accounts/{id}`. A key can save a number but never read one back. |
 | Owed to the owner | `GET /api/repayments` · `POST /api/repayments {"transactionId":12,"person":"Mum"}` or `{"person":"Dad","what":"Fuel","amount":2000}` · `PUT /api/repayments/{id}/paid {"paid":true}` · `DELETE /api/repayments/{id}` |
 | Import a statement | `POST /api/accounts/{id}/statements` as multipart form: `file` (PDF or CSV), optional `password` |
 | Transactions | `GET /api/transactions?account=&from=2026-01-01&to=&category=food&direction=out&q=&offset=0&limit=50` |

@@ -98,7 +98,9 @@ public sealed class BankingService(
         var account = await store.GetAccountAsync(await PortfolioIdAsync(ownerId, ct), id, ct);
         return account is null ? Result<AccountNumberDto>.NotFound() : Result<AccountNumberDto>.Ok(new AccountNumberDto(
             box.Open(ownerId, NumberUse(account, "number"), account.SealedNumber) ?? string.Empty,
-            box.Open(ownerId, NumberUse(account, "chn"), account.SealedChn) ?? string.Empty));
+            box.Open(ownerId, NumberUse(account, "chn"), account.SealedChn) ?? string.Empty,
+            box.Open(ownerId, NumberUse(account, "deposit"), account.SealedDeposit) ?? string.Empty,
+            account.DepositBank));
     }
 
     private void SaveNumbers(string ownerId, Account account, AccountRequest r)
@@ -114,6 +116,14 @@ public sealed class BankingService(
             var chn = Account.CleanChn(rawChn);
             account.SetChn(chn.Length == 0 ? string.Empty : box.Seal(ownerId, NumberUse(account, "chn"), chn));
         }
+
+        if (r.DepositNumber is { } rawDeposit)
+        {
+            var deposit = Account.CleanNumber(rawDeposit);
+            account.SetDeposit(deposit.Length == 0 ? string.Empty : box.Seal(ownerId, NumberUse(account, "deposit"), deposit));
+        }
+
+        if (r.DepositBank is { } bank) account.SetDepositBank(bank);
     }
 
     private static string NumberUse(Account a, string what) => $"account-{what}-{a.Id:N}";
@@ -456,5 +466,5 @@ public sealed class BankingService(
 
     private static AccountDto ToDto(Account a, AccountStats? s) => new(
         a.Id, a.Name, a.Institution, Wire.Key(a.Kind), a.Currency.ToString(), a.Mask, a.Balance, a.BalanceAsOf,
-        s?.Count ?? 0, s?.FirstOn, s?.LastOn, a.HolderName.Length > 0, a.SealedNumber.Length > 0);
+        s?.Count ?? 0, s?.FirstOn, s?.LastOn, a.HolderName.Length > 0, a.SealedNumber.Length > 0 || a.SealedDeposit.Length > 0);
 }

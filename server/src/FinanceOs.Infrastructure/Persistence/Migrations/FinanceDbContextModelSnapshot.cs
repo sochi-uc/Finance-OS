@@ -34,6 +34,11 @@ namespace FinanceOs.Infrastructure.Persistence.Migrations
                     b.Property<int>("Currency")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("DepositBank")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("HolderName")
                         .IsRequired()
                         .HasMaxLength(60)
@@ -61,6 +66,11 @@ namespace FinanceOs.Infrastructure.Persistence.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("SealedChn")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SealedDeposit")
                         .IsRequired()
                         .HasMaxLength(1000)
                         .HasColumnType("TEXT");

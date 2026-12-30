@@ -32,6 +32,12 @@ public sealed class Account
     /// <summary>A broker's clearing house number (CHN), encrypted; empty when there is none.</summary>
     public string SealedChn { get; private set; } = string.Empty;
 
+    /// <summary>The account to pay into to fund this one (a broker's virtual account), encrypted; empty when there is none.</summary>
+    public string SealedDeposit { get; private set; } = string.Empty;
+
+    /// <summary>The bank that paying-in account is with.</summary>
+    public string DepositBank { get; private set; } = string.Empty;
+
     /// <summary>Name printed on statements; transfers to or from it are moves between the owner's own accounts.</summary>
     public string HolderName { get; private set; } = string.Empty;
 
@@ -70,6 +76,18 @@ public sealed class Account
     public void SetChn(string sealedChn)
     {
         SealedChn = sealedChn;
+        Version++;
+    }
+
+    public void SetDeposit(string sealedDeposit)
+    {
+        SealedDeposit = sealedDeposit;
+        Version++;
+    }
+
+    public void SetDepositBank(string? bank)
+    {
+        DepositBank = Rules.Text(bank, NameMax, "depositBank");
         Version++;
     }
 
